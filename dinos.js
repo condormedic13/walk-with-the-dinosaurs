@@ -199,13 +199,13 @@ class Dino{
   const run=Math.min(1,this.speed/this.run),w=this.happy>0?1:0;this.wag=lerp(this.wag||0,w,k);
   const chew=this.state=='graze'?Math.sin(T*7)*.12+.1:0;this.jaw=lerp(this.jaw,Math.max(this.jawT,chew),Math.min(1,dt*10));
   this.bend({t:T*(2+this.wag*7)+this.phase*6.28*.3,a:.16+this.wag*.38,b:-(this.turning||0)*.12},Math.sin(T*1.1)*.05-(this.wag*.12),this.hy,this.low*sp.low*(this.baby?.5:1)+this.hp*.4+Math.sin(this.phase*12.56)*.05*run+(this.air*-.5*(sp.wings||0)));
-  const e=this.frames[this.N-1],h=this.head;h.position.copy(e.p).addScaledVector(e.t,this.sp.hl*.12);h.rotation.set((sp.headP||0)*this.low+this.hp*.7+this.low*.25-this.jaw*.25+(this.chant||0),this.hy*1.1,this.happy>0&&this.state=='pet'?Math.sin(T*2.4)*.22:0);
+  const e=this.frames[this.N-1],h=this.head;h.position.copy(e.p).addScaledVector(e.t,this.sp.hl*.12);h.rotation.set((sp.headP||0)*this.low+this.hp*.7+this.low*.25-this.jaw*.25+(this.chant||0),this.hy*1.1,this.happy>0&&this.state=='pet'?Math.sin(T*2.4)*.22:this.tilt=lerp(this.tilt||0,sp.playful&&L&&this.speed<.5?Math.sign(Math.sin(T*.9))*.3:0,k));
   this.jawG.rotation.x=this.jaw;this.blink-=dt;if(this.blink<-.14)this.blink=rr(1.5,5);const shut=this.state=='pet'||this.flop>.5?.95:this.blink<0?1:0;
   for(const q of this.eyes)q.lid.rotation.x=lerp(q.lid.rotation.x,lerp(-1.5,.75,shut),Math.min(1,dt*22+(dt?0:1)));
   for(const a of this.att){const f=this.frames[Math.min(a.ri,this.N-1)],m=a.m.matrix.elements,u=a.up*f.ry;m[0]=f.r.x;m[1]=f.r.y;m[2]=f.r.z;m[4]=f.u.x;m[5]=f.u.y;m[6]=f.u.z;m[8]=f.t.x;m[9]=f.t.y;m[10]=f.t.z;m[12]=f.p.x+f.u.x*u;m[13]=f.p.y+f.u.y*u;m[14]=f.p.z+f.u.z*u;a.m.matrixWorldNeedsUpdate=true}
   // body pose
-  const S=this.S||0,bob=Math.abs(Math.sin(this.phase*6.28))*S*.07,fl=this.flop=lerp(this.flop,this.flopT?1:0,Math.min(1,dt*5));
-  p.position.y=this.hop+bob*this.s*0+bob+fl*sp.rings[4][2]*this.s;p.rotation.set((this.pitch||0)+Math.sin(this.phase*12.56)*.02*run,this.spin,fl*1.75+Math.sin(this.phase*6.28)*.025*run-(this.turning||0)*.05*run+(this.bank||0));
+  const S=this.S||0,bob=Math.abs(Math.sin(this.phase*6.28))*S*(sp.playful?.13:.07),fl=this.flop=lerp(this.flop,this.flopT?1:0,Math.min(1,dt*5));
+  p.position.y=this.hop+bob*this.s*0+bob+fl*sp.rings[4][2]*this.s;this.bow=lerp(this.bow||0,this.state=='trick'&&this.trick==3&&this.t>.45?1:0,Math.min(1,dt*9));const wig=this.bow*Math.sin(T*15)*.09;p.rotation.set((this.pitch||0)+this.bow*.3+Math.sin(this.phase*12.56)*.02*run,this.spin+wig,fl*1.75+Math.sin(this.phase*6.28)*.025*run-(this.turning||0)*.05*run+(this.bank||0));
   const cy=Math.cos(this.yaw),sy=Math.sin(this.yaw),air=this.hop>.05||this.alt>.3||this.swim;
   for(const l of this.legs){let q=((this.phase+l.off)%1+1)%1,A=S/this.s,z,y=0;if(q<.58)z=lerp(.5,-.5,q/.58)*A;else{const t=(q-.58)/.42;z=lerp(-.5,.5,ss(0,1,t))*A;y=Math.sin(t*Math.PI)*A*.34}
    if(fl>.3||air){z=Math.sin(T*6+l.off*6.28)*.18*l.y;y=l.y*(this.alt>.3?.5:.3)}

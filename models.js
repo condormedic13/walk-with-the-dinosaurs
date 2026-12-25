@@ -9,9 +9,9 @@ SPECIES.truidon={...SPECIES.raptor,label:'Truidon',model:'truidon',hl:.36,hs:1,s
  legs:[-1,1].map(s=>({x:s*.125,y:.831,z:0,a:.314,b:.416,m:.238,r:.09,off:s<0?0:.5}))};
 BASELEN.truidon=2.8;
 // Cassidyodon: a made-up dinosaur. A sleek two-legged runner with a crest, feathered arms and a tail fan, ridden bareback.
-const CASSIDY=[0x3f8a63,0xf0e0b0,0x24453a,0xf5a834];
-HEADS.cassidy={...HEADS.raptor,up:[[-.3,-.02,.19,.19],[0,.06,.27,.28],[.25,.08,.24,.25],[.47,.02,.165,.165],[.78,-.01,.115,.11],[1.02,-.04,.065,.06],[1.06,-.04,.01,.01]],eye:[.215,.13,.23,.105]};
-SPECIES.cassidy={...SPECIES.raptor,label:'Cassidyodon',head:'cassidy',hl:.39,big:1,bareback:1,feathers:0,pitch:.7,run:9.5,saddle:[.18,.45],
+const CASSIDY=[0x4cab78,0xfff0c4,0x2a6a58,0xffb03a];
+HEADS.cassidy={...HEADS.raptor,up:[[-.32,0,.2,.2],[-.05,.08,.32,.33],[.2,.1,.31,.31],[.42,.03,.24,.21],[.62,-.01,.185,.15],[.78,-.03,.12,.095],[.83,-.03,.02,.02]],jaw:[[0,0,.23,.09],[.35,0,.19,.075],[.64,.03,.115,.05],[.69,.04,.02,.02]],eye:[.255,.13,.25,.165],teeth:0};
+SPECIES.cassidy={...SPECIES.raptor,label:'Cassidyodon',head:'cassidy',hl:.47,playful:1,big:1,bareback:1,feathers:0,pitch:1.2,run:9.5,saddle:[.18,.45],
  rings:[[-1.75,1.08,.012,.012],[-1.25,.98,.035,.04],[-.75,.87,.065,.08],[-.35,.81,.12,.155],[0,.79,.165,.22],[.3,.81,.165,.215],[.52,.9,.115,.155],[.67,1.04,.08,.095],[.78,1.18,.07,.08],[.9,1.27,.066,.072]]};
 BASELEN.cassidy=2.95;DEXBY.Cassidyodon.cols=CASSIDY;
 {const bh=Dino.prototype.buildHead,ex=Dino.prototype.extras,bl=Dino.prototype.buildLegs,TEAL=0x27b3a4;
@@ -20,7 +20,11 @@ BASELEN.cassidy=2.95;DEXBY.Cassidyodon.cols=CASSIDY;
   for(let k=0;k<4;k++){const a=c.clone().lerp(t,k>1?.35+k*.2:0),z=a.clone().multiplyScalar(.8);b.quad(at(k,0),at(k+1,0),at(k+1,1),at(k,1),a).quad(at(k,-1),at(k+1,-1),at(k+1,0),at(k,0),z)}};
  Dino.prototype.buildHead=function(hs){bh.call(this,hs);if(this.kind!='cassidy')return;const b=new Build(),[T,,M,A]=this.hex;
   for(let i=0;i<9;i++){const k=i/8,x=(i%3-1)*.09;plume(b,[x,.31-k*.1,.2-k*.42],[x*1.5,1.05-k*.75,-1],[1,0,0],.62-Math.abs(k-.35)*.35,.065,i%2?M:T,i%2?A:TEAL)}
-  for(const s of[-1,1])for(let i=0;i<4;i++)plume(b,[s*.21,.1-i*.08,-.06],[s*.35,-.1-i*.1,-1],[0,1,0],.4,.06,T,M);this.head.add(mesh(b.geo(),extraMat))};
+  for(const s of[-1,1])for(let i=0;i<4;i++)plume(b,[s*.21,.1-i*.08,-.06],[s*.35,-.1-i*.1,-1],[0,1,0],.4,.06,T,M);
+  // rosy cheeks, a little smile and an extra sparkle in each eye
+  for(const s of[-1,1]){b.add(ico(.075,1),0xff9a8c,[s*.262,-.035,.37],[0,s*.35,0],[.35,.75,1.1]);b.add(cyl(.013,.013,.13,5),0x1d3d34,[s*.235,-.075,.44],[1.1,s*.3,0])}
+  for(const g of this.eyes){const q=new THREE.Mesh(sph,eyeG),s=Math.sign(g.position.x);q.position.set(s*.84,-.25,.12);q.scale.setScalar(.1);g.add(q)}
+  this.head.add(mesh(b.geo(),extraMat))};
  Dino.prototype.buildLegs=function(){bl.call(this);if(this.kind!='cassidy')return;const[T,,M]=this.hex;this.legs.forEach(l=>{const b=new Build(),s=Math.sign(l.x);for(let r=0;r<4;r++)for(let i=0;i<5;i++){const a=-2.2+i*.95,R=l.r*(1.2-r*.13);plume(b,[Math.sin(a)*R*s,-.02-r*.075,Math.cos(a)*R*1.3],[Math.sin(a)*.35*s,-1,Math.cos(a)*.3-.35],[Math.cos(a)*s,0,-Math.sin(a)],.17,.045,(r+i)%3?T:M,r==3?TEAL:M)}l.A.add(mesh(b.geo(),extraMat))})};
  Dino.prototype.extras=function(){ex.call(this);if(this.kind!='cassidy')return;const[T,Y,M,A]=this.hex,R=this.sp.rings,n=R.length;
   for(let ri=1;ri<this.N;ri++){const k=Math.min(ri/this.SUB|0,n-2),t=ri/this.SUB-k,rx=lerp(R[k][2],R[k+1][2],t),ry=lerp(R[k][3],R[k+1][3],t),b=new Build(),tail=ri<13,m=tail?5:9;
