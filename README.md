@@ -14,5 +14,5 @@ npx serve .
 
 - T. rex model based on ["Tyrant King - Tyrannosaurus"](https://sketchfab.com/3d-models/tyrant-king-tyrannosaurus-6465a297fa784598adc49f6e0042d449) by [Marcel Schanz](https://sketchfab.com/mschanz), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Simplified, recoloured slightly and rigged for this game.
 - Truidon model based on ["Troodon"](https://sketchfab.com/3d-models/troodon-7bf1f2410928400daf87296d9632bfe7) by [TheAquaticSpinosaurid](https://sketchfab.com/TheCyanSpino), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Simplified and rigged for this game.
-- Truidon is an extra dinosaur made up for this game. Other dinosaur names from the [Paleobiology Database](https://paleobiodb.org). Sizes are estimates.
+- Truidon and Cassidyodon are extra dinosaurs made up for this game. Other dinosaur names from the [Paleobiology Database](https://paleobiodb.org). Sizes are estimates.
 - 3D drawing by [three.js](https://threejs.org).
