@@ -13,7 +13,7 @@ const CASSIDY=[0x4cab78,0xfff0c4,0x2a6a58,0xffb03a];
 HEADS.cassidy={...HEADS.raptor,up:[[-.32,0,.2,.2],[-.05,.08,.32,.33],[.2,.1,.31,.31],[.42,.03,.24,.21],[.62,-.01,.185,.15],[.78,-.03,.12,.095],[.83,-.03,.02,.02]],jaw:[[0,0,.23,.09],[.35,0,.19,.075],[.64,.03,.115,.05],[.69,.04,.02,.02]],eye:[.255,.13,.25,.165],teeth:0};
 SPECIES.cassidy={...SPECIES.raptor,label:'Cassidyodon',head:'cassidy',hl:.47,playful:1,big:1,bareback:1,feathers:0,pitch:1.2,run:9.5,saddle:[.18,.45],
  rings:[[-1.75,1.08,.012,.012],[-1.25,.98,.035,.04],[-.75,.87,.065,.08],[-.35,.81,.12,.155],[0,.79,.165,.22],[.3,.81,.165,.215],[.52,.9,.115,.155],[.67,1.04,.08,.095],[.78,1.18,.07,.08],[.9,1.27,.066,.072]]};
-BASELEN.cassidy=2.95;DEXBY.Cassidyodon.cols=CASSIDY;
+BASELEN.cassidy=2.95;DEXBY.Cassidyodon.cols=CASSIDY;DEXBY.Cassidyodon.all=true; // lives on every map
 {const bh=Dino.prototype.buildHead,ex=Dino.prototype.extras,bl=Dino.prototype.buildLegs,TEAL=0x27b3a4;
  // one feather: a folded blade from base along dir, widest past the middle, with a coloured tip
  const plume=(b,base,dir,side,len,w,col,tip)=>{const d=new V3(...dir).normalize(),s=new V3(...side).normalize(),u=new V3().crossVectors(d,s).normalize(),W=[.35,.85,1,.75,0],c=C(col),t=C(tip),at=(k,e)=>{const q=k/4,h=W[k]*w*e;return base.map((v,i)=>v+d.getComponent(i)*len*q+s.getComponent(i)*h+u.getComponent(i)*(Math.abs(h)*-.35+len*.1*q*q))};

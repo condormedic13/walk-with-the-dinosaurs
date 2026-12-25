@@ -160,14 +160,15 @@ function trick(){
  let n=0;for(const d of dinos)if((!d.big||d.sp.playful)&&d.love>=20&&d.distTo(player.pos.x,player.pos.z)<10&&['idle','attend','come','wander','graze'].includes(d.state)){d.state='trick';d.auto=false;d.trick=Math.random()*3|0;d.t=d.trick==2?2.2:1.6;d.spin=0;d.lowT=0;if(d.trick==2)d.flopT=1;d.say(.7);n++}toast(n?pick(['Ta-da!','What a trick!','Look at them go!']):'Get closer to a small dino to ask for a trick')}
 
 // ---------- wild dinosaurs stream in around you ----------
-let wildT=1;const roster=DEX.filter(d=>d.map==MAP);
+let wildT=1;const here=(d,m=MAP)=>d.all||d.map==m,roster=DEX.filter(d=>here(d)),locals=roster.filter(d=>d.all);
 function wildSpot(sp,near,far,ahead){for(let i=0;i<30;i++){const a=ahead?player.yaw+Math.PI+rr(-.5,.5):rr(0,6.3),r=rr(near,far),x=player.pos.x+Math.sin(a)*r,z=player.pos.z+Math.cos(a)*r;if(Math.abs(x)<172&&z>-155&&z<175&&height(x,z)>.3&&Math.abs(height(x+2,z)-height(x-2,z))<2.5&&!pushOut(T1.set(x,0,z),1.5)&&!dinos.some(d=>d.pos.distanceTo(T2.set(x,d.pos.y,z))<8))return[x,z]}}
 function spawnWild(sp,near=38,far=85,ahead){const s=wildSpot(sp,near,far,ahead);if(!s)return null;const d=wildDino(sp,s[0],s[1]);if(S.love[d.key])d.love=S.love[d.key];return dub(d)}
 function updateWild(dt){wildT-=dt;if(wildT>0)return;wildT=.7;const W=dinos.filter(d=>d.wild);
  for(const d of W)if(d!==ride&&d!==petting&&toy.by!==d&&d.distTo(player.pos.x,player.pos.z)>125){for(const f of fruits)if(f.by===d)f.by=null;removeDino(d);return}
+ for(const s of locals)if(!W.some(d=>d.key==s.name)){spawnWild(s,28,60);return}
  if(W.length<15){const have=new Set(W.map(d=>d.key)),fresh=roster.filter(s=>!S.seen[s.name]&&!have.has(s.name)),pool=fresh.length&&Math.random()<.85?fresh:roster.filter(s=>!have.has(s.name));if(pool.length)spawnWild(pick(pool))}}
 function discover(){for(const d of dinos)if(d.wild&&!S.seen[d.key]&&d.distTo(player.pos.x,player.pos.z)<14){S.seen[d.key]=1;dirty=true;toast(`Discovered ${d.key}! ${Object.keys(S.seen).length} of ${DEX.length}`);jingle([784,988])}}
-function visit(sp){if(sp.map!=MAP){try{sessionStorage.setItem('walkdino.visit',sp.name)}catch(e){}save();goMap(sp.map);return}
+function visit(sp){if(!here(sp)){try{sessionStorage.setItem('walkdino.visit',sp.name)}catch(e){}save();goMap(sp.map);return}
  let d=dinos.find(d=>d.wild&&d.key==sp.name);if(!d){const W=dinos.filter(d=>d.wild&&d!==ride);if(W.length>16)removeDino(W[0]);d=spawnWild(sp,14,22,true)||spawnWild(sp,14,45)}if(d){d.state='come';d.t=40;d.love=Math.max(d.love,30);toast(`${d.name} is on the way`)}else toast('No room here. Try a clearing')}
 function goMap(m){save();try{localStorage.setItem('walkdino.map',m)}catch(e){}history.replaceState(null,'','#'+m);location.reload()}
 
@@ -203,8 +204,8 @@ const mapCards=()=>MAPS.map(m=>`<button class="mapb ${m==MAP?'on':''}" data-m="$
 $('maps').innerHTML=$('p-maps').innerHTML=mapCards();
 for(const i of['maps','p-maps'])$(i).addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.m!=MAP)goMap(b.dataset.m)});
 $('qm').innerHTML='<option value="">All maps</option>'+MAPS.map(m=>`<option value="${m}">${BIOMES[m].name}</option>`).join('');
-function dexList(){const q=$('q').value.trim().toLowerCase(),m=$('qm').value,l=DEX.filter(d=>(!m||d.map==m)&&(!q||(d.name+' '+d.label+' '+(S.names[d.name]||'')).toLowerCase().includes(q)));$('dc').textContent=`${l.length} dinosaurs shown, ${Object.keys(S.seen).length} of ${DEX.length} discovered. Sizes are estimates. Names from the Paleobiology Database.`;
- $('dl').innerHTML=l.map(d=>`<div class="r"><div><b>${S.names[d.name]?esc(S.names[d.name])+', '+d.name:d.name}</b>${S.seen[d.name]?' (discovered)':''}<small>${d.label}, ${d.known?d.len+' m long':'size uncertain'}, ${BIOMES[d.map].name}</small></div><button data-n="${d.name}">${d.map==MAP?'Call over':'Go visit'}</button></div>`).join('')}
+function dexList(){const q=$('q').value.trim().toLowerCase(),m=$('qm').value,l=DEX.filter(d=>(!m||here(d,m))&&(!q||(d.name+' '+d.label+' '+(S.names[d.name]||'')).toLowerCase().includes(q)));$('dc').textContent=`${l.length} dinosaurs shown, ${Object.keys(S.seen).length} of ${DEX.length} discovered. Sizes are estimates. Names from the Paleobiology Database.`;
+ $('dl').innerHTML=l.map(d=>`<div class="r"><div><b>${S.names[d.name]?esc(S.names[d.name])+', '+d.name:d.name}</b>${S.seen[d.name]?' (discovered)':''}<small>${d.label}, ${d.known?d.len+' m long':'size uncertain'}, ${d.all?'every map':BIOMES[d.map].name}</small></div><button data-n="${d.name}">${here(d)?'Call over':'Go visit'}</button></div>`).join('')}
 $('q').addEventListener('input',dexList);$('qm').addEventListener('change',dexList);
 $('dl').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const s=DEXBY[b.dataset.n];book(false);visit(s)}});
 function tab(t){for(const b of document.querySelectorAll('.tabs button'))b.classList.toggle('on',b.dataset.t==t);for(const k of['goals','dex','maps'])$('p-'+k).hidden=k!=t;if(t=='dex')dexList()}
