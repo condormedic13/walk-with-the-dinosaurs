@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Walk with the Dinosaurs</title>
+<meta name="claude:search" content="A first-person 3D dinosaur game with six maps, from the Amazon to a volcano coast, and over 1,300 real dinosaur species. Throw a ball for raptors, pet and feed every dino, ride a T. rex or Triceratops, fly a Pteranodon and hatch hidden eggs. A friendly dino sanctuary, pet simulator and open-world exploration game with no fighting.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@600;800&display=swap">
+<style>
+:root{color-scheme:dark;--leaf:#0d2b1f;--red:#e2371d;--sun:#ffd12e;--paper:#fff6d8}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--leaf);color:#fff;font:600 16px/1.45 Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:800 16px Nunito,system-ui,sans-serif;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+kbd{display:inline-block;min-width:28px;padding:2px 8px;border-radius:7px;background:var(--paper);color:var(--leaf);font:800 14px Nunito,sans-serif;text-align:center}
+[hidden]{display:none!important}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;padding:clamp(18px,4vw,56px);background:linear-gradient(to top,#071a12f2 0,#071a12b8 48%,#071a1200 88%);z-index:5;overflow:auto}
+#menu h1{font:400 clamp(44px,9vw,112px)/.95 "Bowlby One",Impact,sans-serif;margin:auto 0 12px;color:var(--sun);text-shadow:0 5px 0 var(--red),0 10px 30px #0008}
+#menu p{margin:0 0 18px;max-width:58ch;font-size:18px;text-wrap:balance;text-shadow:0 1px 6px #000c}
+#menu .row{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center}
+#play{background:var(--red);padding:16px 38px;border-radius:14px;font-size:22px;box-shadow:0 5px 0 #8f1c0b}
+#play:active{transform:translateY(4px);box-shadow:0 1px 0 #8f1c0b}
+.keys{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:15px;max-width:760px}
+#hud{position:fixed;inset:0;pointer-events:none}
+#cross{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #0006}
+#charge{position:absolute;left:50%;top:calc(50% + 26px);width:120px;height:10px;margin-left:-60px;border-radius:9px;background:#0008;overflow:hidden}
+#charge i{display:block;height:100%;width:0;background:var(--sun)}
+#goal{position:absolute;left:16px;top:16px;max-width:min(300px,52vw);background:#0d2b1fd9;padding:10px 14px;border-radius:12px;font-size:15px}
+#goal b{display:block;color:var(--sun);font-weight:800}
+#map{position:absolute;right:16px;top:16px;width:132px;height:132px;border-radius:50%;border:4px solid var(--paper);background:var(--leaf)}
+#tip{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);text-align:center;width:min(520px,92vw)}
+#who{display:inline-block;background:#0d2b1fe6;border-radius:14px;padding:9px 18px;margin-bottom:6px}
+#who strong{font-size:19px;font-weight:800}#who svg{width:18px;height:18px;vertical-align:-3px}
+#acts{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 16px;text-shadow:0 1px 4px #000,0 0 2px #000}
+#toast{position:absolute;left:50%;top:20%;transform:translateX(-50%);font:400 clamp(20px,3.4vw,32px)/1.15 "Bowlby One",Impact,sans-serif;color:var(--sun);text-shadow:0 0 2px #000,0 2px 0 #1a1206,2px 0 0 #1a1206,-2px 0 0 #1a1206,0 -2px 0 #1a1206,0 4px 12px #000a;text-align:center;width:min(700px,90vw);opacity:0;transition:opacity .3s}
+#bar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
+#bar button{position:relative;width:74px;height:78px;border-radius:14px;background:#0d2b1fd9;padding:6px 2px 4px;font-size:13px}
+#bar button svg{display:block;margin:0 auto 2px;width:38px;height:38px}
+#bar button.on{background:var(--paper);color:var(--leaf);box-shadow:0 0 0 3px var(--red)}
+#bar em{position:absolute;right:6px;top:3px;font-style:normal;font-size:13px}
+#book{position:fixed;inset:0;z-index:4;background:#071a12b3;display:grid;place-items:center;padding:14px}
+#book>div{background:var(--paper);color:#17352a;border-radius:18px;width:min(860px,100%);max-height:92vh;overflow:auto;padding:22px 26px;touch-action:pan-y}
+#book h2{font:400 32px/1.05 "Bowlby One",Impact,sans-serif;margin:0 0 14px;color:var(--red)}
+#book .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:8px 34px}
+#book .r{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #17352a26}
+#book .r small{font-size:13px;display:block;opacity:.8}
+#book .r svg{width:16px;height:16px}
+#book .done{opacity:.6;text-decoration:line-through}
+#book button{background:var(--leaf);color:#fff;border-radius:11px;padding:12px 24px;margin:18px 10px 0 0}
+#touch button{position:absolute;pointer-events:auto;width:68px;height:68px;border-radius:50%;background:#0d2b1fcc;border:2px solid #fff8;font-size:14px;padding:0;touch-action:none}
+#touch #tThrow{right:18px;bottom:112px;width:88px;height:88px;background:var(--red)}
+#touch #tPet{right:116px;bottom:112px}#touch #tRide{right:116px;bottom:190px}
+#touch #tJump{right:28px;bottom:212px}#touch #tCall{right:28px;bottom:290px}#touch #tTrick{right:116px;bottom:268px}
+#touch #tBook{left:16px;top:96px;width:76px;height:44px;border-radius:12px}
+#stick{position:absolute;width:110px;height:110px;margin:-55px;border-radius:50%;border:2px solid #fff8;background:#0003}
+#stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:#fffb}
+#maps,.mapset{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 20px}
+.mapb{min-height:60px;padding:9px 16px;border-radius:12px;text-align:left;border:3px solid #fff3;color:#fff;max-width:250px;line-height:1.25;text-shadow:0 1px 3px #000a}
+.mapb small{display:block;font:600 13px/1.25 Nunito,sans-serif}.mapb.on{border-color:var(--sun)}
+#menu h1{font-size:clamp(38px,7vw,88px)}
+#book .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}#book .tabs button{margin:0;padding:10px 18px;background:#17352a1f;color:#17352a}#book .tabs .on{background:var(--red);color:#fff}
+#book .mapb{margin:0;color:#fff;flex:1 1 230px;max-width:none}#book .mapb.on{border-color:var(--red)}
+#q,#qm{font:600 16px Nunito,sans-serif;padding:10px 14px;border-radius:10px;border:2px solid #17352a55;background:#fff;color:#17352a;min-height:46px;flex:1 1 200px}
+#dl{max-height:46vh;overflow:auto;margin-top:10px;border-top:2px solid #17352a33}
+#dl .r{align-items:center;content-visibility:auto;contain-intrinsic-size:auto 58px;padding-right:8px}#dl .r button{margin:0;padding:10px 16px;min-height:44px;flex:none}
+@media(max-width:720px),(max-height:520px){#map{width:96px;height:96px}#bar button{width:58px;height:62px;font-size:13px}#bar button svg{width:26px;height:26px}#menu .keys{display:none}#tip{bottom:88px}}
+@media(max-height:520px){#menu h1{font-size:34px}#menu p{font-size:16px;margin-bottom:12px}#maps{gap:8px;margin-bottom:12px}#maps .mapb{min-height:48px;padding:6px 12px}#maps small{display:none}
+#touch #tThrow{bottom:20px}#touch #tPet{bottom:26px}#touch #tRide{right:194px;bottom:26px}#touch #tJump{bottom:122px}#touch #tTrick{right:106px;bottom:106px}#touch #tCall{right:184px;bottom:106px}#tip{bottom:92px}}
+.istouch #tip{bottom:auto;top:58%;width:52vw;left:32%}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+ <div id="cross"></div><div id="charge" hidden><i></i></div>
+ <div id="goal"><b>Next up</b><span></span></div>
+ <canvas id="map" width="264" height="264"></canvas>
+ <div id="toast" role="status"></div>
+ <div id="tip"><div id="who" hidden></div><div id="acts"></div></div>
+ <div id="bar"></div>
+ <div id="touch" hidden><div id="stick" hidden><i></i></div>
+  <button id="tThrow">Throw</button><button id="tPet">Pet</button><button id="tRide">Ride</button><button id="tJump">Jump</button><button id="tCall">Call</button><button id="tTrick">Trick</button><button id="tBook">Journal</button></div>
+</div>
+<div id="menu">
+ <h1>Walk with the Dinosaurs</h1>
+ <p id="blurb">Play fetch with raptors, scratch a T. rex on the nose, then climb on and go for a ride. Over 1,300 real dinosaurs live across six maps. Pick where to go.</p>
+ <div id="maps"></div>
+ <div class="row"><button id="play" disabled>Loading</button>
+ <div class="keys"><span><kbd>WASD</kbd> move</span><span><kbd>Mouse</kbd> look</span><span><kbd>Click</kbd> hold to throw</span><span><kbd>E</kbd> hold to pet</span><span><kbd>F</kbd> ride</span><span><kbd>Q</kbd> whistle</span><span><kbd>R</kbd> trick or roar</span><span><kbd>Space</kbd> jump</span><span><kbd>Shift</kbd> run</span><span><kbd>1-4</kbd> item</span><span><kbd>J</kbd> journal</span><span><kbd>M</kbd> sound</span></div></div>
+</div>
+<div id="book" hidden><div><h2>Field journal</h2><div class="tabs"><button data-t="goals">Goals</button><button data-t="dex">All dinosaurs</button><button data-t="maps">Maps</button></div><div id="p-goals" class="cols"><div id="jt"></div><div id="jd"></div></div><div id="p-dex" hidden><div style="display:flex;gap:10px;flex-wrap:wrap"><input id="q" placeholder="Search dinosaurs" aria-label="Search dinosaurs" autocomplete="off"><select id="qm" aria-label="Filter by map"></select></div><div id="dc" style="margin-top:8px"></div><div id="dl"></div></div><div id="p-maps" class="mapset" hidden></div><p style="font-size:13px;margin:14px 0 0">T. rex model based on <a style="color:inherit" href="https://sketchfab.com/3d-models/tyrant-king-tyrannosaurus-6465a297fa784598adc49f6e0042d449">Tyrant King - Tyrannosaurus</a> by <a style="color:inherit" href="https://sketchfab.com/mschanz">Marcel Schanz</a>, <a style="color:inherit" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified and rigged for this game.</p><button id="jx">Back to the game</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="species.js"></script>
+<script src="world.js"></script>
+<script src="dinos.js"></script>
+<script src="models.js"></script>
+<script src="game.js"></script>
+</body></html>
