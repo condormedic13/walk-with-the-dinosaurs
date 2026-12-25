@@ -187,8 +187,8 @@ function hud(dt){
  if(hudT>0)return;hudT=.12;discover();
  const g=GOALS.find(g=>g[1]()<g[2]);$('goal').lastElementChild.textContent=g?`${g[0]} (${g[1]()}/${g[2]})`:'You did everything. Enjoy the dinosaurs!';
  const o=petting||target,K=(k,t)=>touch?'':`<span><kbd>${k}</kbd> ${t}</span>`;let who='',acts='';
- if(ride){acts=K('F','hop off')+K('R','call out')+K('N','name')+(ride.sp.wings?K('Space','fly up'):K('Shift','run'))}
- else if(o&&o.type=='dino'){who=1;acts=K('E','hold to pet')+K('N','name')+(o.big?(o.love>=RIDE_AT?K('F','ride'):`<span>Ride at 2 hearts</span>`):'')+(item=='fruit'?K('Click','feed'):'')}
+ if(ride){acts=K('F','hop off')+K('R','call out')+K('N','rename')+(ride.sp.wings?K('Space','fly up'):K('Shift','run'))}
+ else if(o&&o.type=='dino'){who=1;acts=K('E','hold to pet')+K('N','rename')+(o.big?(o.love>=RIDE_AT?K('F','ride'):`<span>Ride at 2 hearts</span>`):'')+(item=='fruit'?K('Click','feed'):'')}
  else if(o&&o.type=='egg')acts=K('E','hold to warm the egg')||'<span>Hold Pet to warm the egg</span>';else if(o)acts=K('E','pick fruit')||'<span>Tap Pet to pick fruit</span>';
  const w=$('who');w.hidden=!who;if(who){const k=o.name+o.label+Math.floor((o.love+1)/20);if(lastTip!=k){lastTip=k;w.innerHTML='<strong></strong> <span></span><br>'+hearts(o.love);w.children[0].textContent=o.name;w.children[1].textContent=o.label}}
  if($('acts').innerHTML!=acts)$('acts').innerHTML=acts;drawMap();
