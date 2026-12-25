@@ -232,6 +232,7 @@ function spawnAll(){
  const X=CAMP.x,at=(k,n,c,x,z)=>new Dino(k,n,c,X+x,z);
  at('raptor','Mango',[0xe07b24,0xffe6bd,0x7d2f12,0x1fa6a0],5,2);
  at('ptero','Zephyr',[0x6a4b86,0xf3dfc0,0x3f2a66,0xe8823a],-4,30);
+ at('truidon','Tru',[0x6e7276,0xd9d6cf,0x2e3134,0x4fb0a5],1.5,3.5);
  if(MAP!='amazon')return;
  at('raptor','Kiwi',[0x4f8f3a,0xeef0c4,0x24502a,0xe2371d],-5,0);
  at('raptor','Ziggy',[0x3b6fae,0xe4eef0,0x1c2f5c,0xffc62e],8,9);
