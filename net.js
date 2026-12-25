@@ -1,7 +1,8 @@
 // Multiplayer. One player hosts and shares a code; friends connect straight to them (WebRTC, introduced by the PeerJS broker).
 // Every dinosaur has one owner whose computer moves it. Playing with a dinosaur makes it yours, unless a friend is busy with it.
 const NET={on:false,host:false,id:0,players:new Map(),names:{},peer:null,code:'',t:0,n:0,next:1};
-const PEER_OPTS={debug:0};
+// STUN finds a direct path between two homes; TURN and then our own relay (api/relay.js) are used when there is none
+const PEER_OPTS={debug:0,config:{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478?transport=tcp'],username:'peerjs',credential:'peerjsp'}]}},DIRECT_MS=8000;
 const NV=1,PFX='walkdino-',MAXP=8,PCOL=[0xe2371d,0x1f8fe0,0xffb52e,0x8d4fd0,0x2fa866,0xff6fa8,0x12b5b0,0xf0f0f0],BUSY=['ridden','pet','chase','return','eat'];
 const netClean=(s,n)=>String(s??'').replace(/[\u0000-\u001f\u007f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,n),num=(v,a,b,z=0)=>Number.isFinite(v)?clamp(v,a,b):z,r2=v=>Math.round((v||0)*100)/100;
 const nid=d=>d.nid??=d.wild?'w'+Math.random().toString(36).slice(2,10):(d.baby?'b:':'c:')+d.key,byNid=i=>dinos.find(d=>nid(d)==i);
@@ -78,9 +79,29 @@ function gotMsg(from,m){
 function netTick(dt){
  if(!NET.on)return;for(const p of NET.players.values())movePlayer(p,dt);NET.t-=dt;if(NET.t>0)return;NET.t=.1;NET.n++;if(started)cast(me());
  const l=[];dinos.forEach((d,i)=>{if(!d.ro&&(d.speed>.05||d.state!=d.sent||BUSY.includes(d.state)||d.state=='trick'||d.hop>0||d.alt>0||(NET.n+i)%6==0)){d.sent=d.state;l.push(packDino(d))}});for(let i=0;i<l.length;i+=40)cast({t:'d',l:l.slice(i,i+40)});
- const now=performance.now();if(NET.host){for(const c of NET.conns.values())if(now-c.heard>15000){c.close();guestGone(c)}}else if(now-NET.heard>15000)lostHost()}
+ const now=performance.now();if(NET.host){for(const c of NET.conns.values())if(now-c.heard>(c.relay?35000:15000)){c.close();guestGone(c)}}else if(now-NET.heard>(NET.link.relay?35000:15000))lostHost()}
 {const say=Dino.prototype.say,em=Dino.prototype.emote;Dino.prototype.say=function(v){say.call(this,v);if(NET.on&&!this.ro)cast({t:'say',d:nid(this),v:v??1})};Dino.prototype.emote=function(k=1){em.call(this,k);if(NET.on&&!this.ro)cast({t:'em',d:nid(this),n:k})}}
 const tellNew=d=>{if(NET.on&&d){d.own=NET.id;const a=describe(d);if(a)cast({t:'new',d:a})}},tellGone=d=>{if(NET.on&&!NET.quiet)cast({t:'rm',d:nid(d)})};
+
+// ---------- backup path through our own website ----------
+const rkey=()=>[...crypto.getRandomValues(new Uint8Array(9))].map(v=>v.toString(36).padStart(2,'0')).join('').slice(0,18);
+const relayUrl=(room,role,id)=>`${location.protocol=='https:'?'wss':'ws'}://${location.host}/api/relay?room=${room}&role=${role}&id=${id}`;
+// host side: opened only when a friend could not connect directly, closed when nobody needs it
+function openRelay(){
+ if(NET.relay){NET.relay.want=performance.now();return}
+ const R=NET.relay={id:rkey(),links:new Map(),ws:null,want:performance.now(),dead:false};
+ const link=id=>{const c={open:true,relay:true,heard:performance.now(),send:m=>{if(R.ws?.readyState==1)R.ws.send(JSON.stringify({to:id,m}))},close:()=>{if(!c.open)return;c.open=false;R.links.delete(id);if(R.ws?.readyState==1)R.ws.send(JSON.stringify({to:id,bye:1}))}};R.links.set(id,c);return c};
+ const dial=()=>{if(R.dead)return;const w=R.ws=new WebSocket(relayUrl(NET.code,'host',R.id));
+  w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.r=='join'){R.want=performance.now();clearTimeout((R.links.get(m.id)||link(m.id)).away)}else if(m.r=='leave'&&R.links.has(m.id)){const c=R.links.get(m.id);clearTimeout(c.away);c.away=setTimeout(()=>{c.close();guestGone(c)},6000)}else if(m.from&&R.links.has(m.from))guestSays(R.links.get(m.from),m.m)};
+  w.onclose=()=>{if(!R.dead&&R.ws===w)setTimeout(dial,500)}};dial();
+ // a guest that never comes may have reached another copy of the relay, so dial again; give up after a minute
+ R.timer=setInterval(()=>{const now=performance.now();if(R.links.size)R.want=now;else if(now-R.want>60000)closeRelay();else if(now-R.want>9000&&R.ws.readyState==1)R.ws.close()},9000)}
+function closeRelay(){const R=NET.relay;if(!R)return;NET.relay=null;R.dead=true;clearInterval(R.timer);try{R.ws.close()}catch(e){}}
+// guest side: looks like a normal connection and quietly reconnects when the socket is cut
+function relayLink(code,on){
+ const id=rkey(),c={open:false,relay:true,dead:false,send:m=>{if(c.ws?.readyState==1)c.ws.send(JSON.stringify(m))},close:()=>{c.dead=true;c.open=false;try{c.ws.close()}catch(e){}}};let first=true;
+ const dial=()=>{if(c.dead)return;const w=c.ws=new WebSocket(relayUrl(code,'guest',id));w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.r=='ready'){c.open=true;if(first){first=false;on.open()}}else if(m.m)on.data(m.m)};
+  w.onclose=e=>{if(c.dead||c.ws!==w)return;if(e.code==4005||e.code==4008){c.dead=true;c.open=false;on.close();return}setTimeout(dial,first?1300:400)}};dial();return c}
 
 // ---------- connecting ----------
 const NSAVE='walkdino.net',nsave=o=>{try{o?sessionStorage.setItem(NSAVE,JSON.stringify(o)):sessionStorage.removeItem(NSAVE)}catch(e){}};
@@ -89,12 +110,12 @@ const readCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6
 let peerLib=null;function loadPeer(){return peerLib??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';s.crossOrigin='anonymous';s.integrity='sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR';s.onload=ok;s.onerror=()=>{peerLib=null;no(Error('lib'))};document.head.append(s)})}
 const myName=()=>netClean($('fname').value,14)||'Explorer';
 let fmsgT='';function say2(t){fmsgT=t;$('fmsg').textContent=t;if(started&&!paused&&t)toast(t)}
-function endNet(){clearTimeout(NET.wait);const p=NET.peer;NET.peer=NET.link=null;NET.on=NET.busy=false;NET.conns=new Map();try{p&&p.destroy()}catch(e){}for(const id of[...NET.players.keys()])dropPlayer(id);NET.id=0;NET.host=false;for(const d of dinos){if(d.ro)own(d);d.ep=0;d.own=0;d.nt=null}NET.names={};for(const d of dinos)dub(d);friendsUI()}
+function endNet(){clearTimeout(NET.wait);clearTimeout(NET.wait2);closeRelay();if(NET.link?.relay)NET.link.close();const p=NET.peer;NET.peer=NET.link=null;NET.on=NET.busy=false;NET.conns=new Map();try{p&&p.destroy()}catch(e){}for(const id of[...NET.players.keys()])dropPlayer(id);NET.id=0;NET.host=false;for(const d of dinos){if(d.ro)own(d);d.ep=0;d.own=0;d.nt=null}NET.names={};for(const d of dinos)dub(d);friendsUI()}
 async function hostGame(code,until=0){
  if(NET.busy)return;NET.busy=true;say2('Starting your game...');friendsUI();try{await loadPeer()}catch(e){NET.busy=false;friendsUI();return say2('Could not load multiplayer. Check your internet and try again.')}
  const c=code||newCode(),peer=NET.peer=new Peer(PFX+c,PEER_OPTS);clearTimeout(NET.wait);NET.wait=setTimeout(()=>{if(NET.peer===peer&&!NET.on){endNet();say2('Could not reach the multiplayer service. Try again in a moment.')}},15000);
  peer.on('open',()=>{if(NET.peer!==peer||NET.on)return;clearTimeout(NET.wait);Object.assign(NET,{on:true,busy:false,host:true,id:0,code:c,conns:new Map(),next:1});for(const d of dinos){d.own=0;d.ep=0}nsave({role:'host',code:c});say2('Your game is open. Send your friends the code or link.');friendsUI()});
- peer.on('connection',conn=>{conn.on('data',m=>guestSays(conn,m));conn.on('close',()=>guestGone(conn));conn.on('error',()=>guestGone(conn));setTimeout(()=>{if(conn.pid==null)conn.close()},10000)});
+ peer.on('connection',conn=>{let ok=false;conn.on('open',()=>ok=true);setTimeout(()=>{if(!ok&&NET.peer===peer&&NET.on)openRelay()},DIRECT_MS-1500);conn.on('data',m=>guestSays(conn,m));conn.on('close',()=>guestGone(conn));conn.on('error',()=>guestGone(conn));setTimeout(()=>{if(conn.pid==null)conn.close()},DIRECT_MS+4000)});
  peer.on('disconnected',()=>{if(NET.peer===peer&&NET.on)setTimeout(()=>{try{if(NET.peer===peer&&!peer.destroyed)peer.reconnect()}catch(e){}},2000)});
  peer.on('error',e=>{if(NET.peer!==peer||NET.on)return;endNet();if(e.type=='unavailable-id'&&(!code||Date.now()<until))setTimeout(()=>hostGame(code,until),code?1500:50);else{nsave();say2('Could not start a game. Try again in a moment.')}})}
 function guestSays(c,m){
@@ -108,18 +129,20 @@ function guestGone(c){if(!NET.host||!NET.conns.delete(c.pid))return;const p=drop
 async function joinGame(code,until=0){
  code=readCode(code);if(code.length!=6)return say2('A code has 6 letters and numbers. Check it and try again.');if(NET.busy)return;NET.busy=true;say2('Joining...');friendsUI();try{await loadPeer()}catch(e){NET.busy=false;friendsUI();return say2('Could not load multiplayer. Check your internet and try again.')}
  const peer=NET.peer=new Peer(PEER_OPTS),fail=t=>{if(NET.peer!==peer)return;endNet();if(Date.now()<until){say2('Waiting for the game...');NET.wait=setTimeout(()=>joinGame(code,until),1800)}else{nsave();say2(t)}};
- clearTimeout(NET.wait);NET.wait=setTimeout(()=>fail('Could not connect. Some school or work networks block multiplayer games.'),15000);
- peer.on('error',e=>{if(!NET.on)fail(e.type=='peer-unavailable'?'No game with that code. Is your friend still playing?':'Could not connect. Try again in a moment.')});
- peer.on('open',()=>{if(NET.link||NET.peer!==peer)return;const c=NET.link=peer.connect(PFX+code,{reliable:true,serialization:'json'});
-  c.on('open',()=>send(c,{t:'hello',v:NV,name:myName(),map:MAP}));c.on('close',()=>{if(NET.link===c){if(NET.on)lostHost();else fail('The game closed.')}});
-  c.on('data',m=>{if(NET.link!==c||!m)return;NET.heard=performance.now();
+ clearTimeout(NET.wait);NET.wait=setTimeout(()=>fail('Could not connect. Check your internet, or try a different network.'),45000);
+ peer.on('error',e=>{if(NET.link?.relay)return;if(!NET.on&&e.type=='negotiation-failed')return backup();if(!NET.on)fail(e.type=='peer-unavailable'?'No game with that code. Is your friend still playing?':'Could not connect. Try again in a moment.')});
+ peer.on('open',()=>{if(NET.link||NET.peer!==peer)return;const c=NET.link=peer.connect(PFX+code,{reliable:true,serialization:'json'});let ok=false;NET.wait2=setTimeout(()=>{if(!ok)backup()},DIRECT_MS);
+  c.on('open',()=>{ok=true;hello(c)});c.on('close',()=>{if(NET.link===c&&!ok)backup();else gone(c)});c.on('error',()=>{if(!ok)backup()});c.on('data',m=>hear(c,m))});
+ const hello=c=>{if(NET.link===c)send(c,{t:'hello',v:NV,name:myName(),map:MAP})},gone=c=>{if(NET.link===c){if(NET.on)lostHost();else fail('The game closed.')}};
+ const backup=()=>{const old=NET.link;if(NET.peer!==peer||NET.on||old?.relay)return;clearTimeout(NET.wait2);say2('Taking the long way round...');const c=NET.link=relayLink(code,{open:()=>hello(c),data:m=>hear(c,m),close:()=>gone(c)});try{old&&old.close()}catch(e){}};
+ const hear=(c,m)=>{if(NET.link!==c||!m)return;NET.heard=performance.now();
    if(m.t=='no'){until=0;fail(netClean(m.why,90))}
    else if(m.t=='map'){if(!BIOMES[m.m])return;nsave({role:'guest',code});endNet();goMap(m.m,true)}
    else if(m.t=='hi')enterGame(code,m);
    else if(!NET.on)return;
    else if(m.t=='join'){const p=addPlayer(num(m.id,1,1e6),m.name);if(p)say2(`${p.name} joined the game!`)}
    else if(m.t=='bye'){const p=dropPlayer(m.id);if(p)say2(`${p.name} left the game`)}
-   else if(m.i!==NET.id)gotMsg(m.i,m)})})}
+   else if(m.i!==NET.id)gotMsg(m.i,m)}}
 function enterGame(code,m){
  clearTimeout(NET.wait);if(ride)toggleRide();petting=null;toy.state='hand';toy.by=null;for(const f of fruits.splice(0))scene.remove(f.m);NET.quiet=true;for(const d of dinos.slice())if(d.wild)removeDino(d);NET.quiet=false;
  Object.assign(NET,{on:true,busy:false,host:false,id:num(m.id,1,1e6),code,heard:performance.now()});NET.names={};for(const e of(m.names||[]).slice(0,200))if(Array.isArray(e))NET.names[String(e[0]).slice(0,40)]=netClean(e[1],20);

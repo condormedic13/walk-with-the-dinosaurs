@@ -49,8 +49,10 @@ const fruitGeo=(()=>{const b=new Build();b.add(ico(.11,1),0xff5a1f);b.add(cone(.
 const toy={state:'hand',kind:'ball',pos:new V3(),vel:new V3(),by:null,t:0};for(const k in TOYS){scene.add(TOYS[k].m);TOYS[k].m.visible=false}
 const fruits=[];
 const hand=new THREE.Group();{const b=new Build(),sk=0xb9784f;b.add(cyl(.062,.075,.42,9),0xb59a62,[0,0,.32],[1.57,0,0]);b.add(cyl(.082,.082,.06,9),0x8f7544,[0,0,.12],[1.57,0,0]);b.add(ico(.07,1),sk,[0,0,0],[0,0,0],[1,.55,1.25]);
- for(let i=0;i<4;i++){b.add(cyl(.0175,.0165,.1,6),sk,[-.05+i*.033,.002,-.12],[1.45,0,0]);b.add(ico(.018,0),sk,[-.05+i*.033,-.006,-.17])}b.add(cyl(.018,.02,.09,6),sk,[-.085,-.005,-.02],[1.3,.8,0]);const m=new THREE.Mesh(b.geo(),flat);m.scale.setScalar(.92);hand.add(m);camera.add(hand)}
-const holdFruit=new THREE.Mesh(fruitGeo,flat);hand.add(holdFruit);holdFruit.position.set(0,.065,-.08);holdFruit.scale.setScalar(.45);
+ for(let i=0;i<4;i++){b.add(cyl(.0175,.0165,.1,6),sk,[-.05+i*.033,.002,-.12],[1.45,0,0]);b.add(ico(.018,0),sk,[-.05+i*.033,-.006,-.17])}b.add(cyl(.018,.02,.09,6),sk,[-.085,-.005,-.02],[1.3,.8,0]);const m=new THREE.Mesh(b.geo(),flat);m.scale.setScalar(.92);hand.add(m);hand.simple=m;camera.add(hand)}
+// the detailed glove replaces the simple hand once it has loaded: palm up to hold things, palm down to stroke a dinosaur
+function wearGlove(){const D=MODELS.hand;if(!D||hand.glove)return;hand.simple.visible=false;const g=hand.glove=new THREE.Group(),k=.075;D.geos.forEach((q,i)=>{const m=new THREE.Mesh(q,new THREE.MeshLambertMaterial({map:D.maps[i]}));m.scale.setScalar(k/4000);m.position.set(-.1*k,.02*k,1.5*k);m.frustumCulled=false;g.add(m)});g.rotation.z=Math.PI;hand.add(g)}
+const holdFruit=new THREE.Mesh(fruitGeo,flat);hand.add(holdFruit);holdFruit.position.set(0,.058,-.04);holdFruit.scale.setScalar(.45);
 const kindOf={ball:'ball',stick:'stick',disc:'disc'};
 
 function release(p){ // p = 0..1 throw power
@@ -68,7 +70,7 @@ const physics=(o,k,dt)=>{o.vel.y-=k.g*dt;o.vel.multiplyScalar(1-dt*.12);o.pos.ad
  else if(p.y<g){p.y=g;if(o.vel.y<-1.4){o.vel.y*=-k.b;tone('sine',190,90,.1,.2*vol(p))}else o.vel.y=0;const e=.8,sx=(height(p.x+e,p.z)-height(p.x-e,p.z))/(2*e),sz=(height(p.x,p.z+e)-height(p.x,p.z-e))/(2*e),f=1-Math.min(1,dt*2.6);o.vel.x=o.vel.x*f-sx*3*dt;o.vel.z=o.vel.z*f-sz*3*dt}};
 function updateToys(dt){
  toy.t+=dt;const K=TOYS[toy.kind];for(const k in TOYS){TOYS[k].m.visible=false;TOYS[k].m.scale.setScalar(1)}const m=TOYS[toy.state=='hand'&&item!='fruit'?item:toy.kind].m;
- if(toy.state=='hand'){if(item!='fruit'&&!petting&&!BIN.on){m.visible=true;m.scale.setScalar(.42);const wind=charge>=0?Math.min(charge,1):0;T1.set(0,item=='stick'?.045:.075,-.07).applyMatrix4(hand.matrixWorld);m.position.copy(T1);m.quaternion.copy(camera.quaternion);if(item=='disc')m.rotateX(.25+wind*.4)}}
+ if(toy.state=='hand'){if(item!='fruit'&&!petting&&!BIN.on){m.visible=true;m.scale.setScalar(.42);const wind=charge>=0?Math.min(charge,1):0;T1.set(0,item=='stick'?.03:item=='disc'?.035:.066,hand.glove?-.035:-.07).applyMatrix4(hand.matrixWorld);m.position.copy(T1);m.quaternion.copy(camera.quaternion);if(item=='disc')m.rotateX(.25+wind*.4)}}
  else if(toy.state=='mouth'){m.visible=true;const d=toy.by;d.head.localToWorld(toy.pos.set(0,-.17,.78));m.position.copy(toy.pos);m.quaternion.copy(d.root.quaternion)}
  else{m.visible=true;physics(toy,K,dt);m.position.copy(toy.pos);const v=Math.hypot(toy.vel.x,toy.vel.z);if(toy.kind=='disc'){m.rotation.set(0,time*18*Math.min(1,v),0)}else{m.rotation.x+=v*dt*4;m.rotation.y+=v*dt}
   if(toy.t>1&&toy.pos.distanceTo(camera.position)<2.4&&!dinos.some(d=>!d.ro&&d.state=='chase')||toy.t>45){toy.state='hand';dinos.forEach(d=>{if(!d.ro&&d.state=='chase')d.state='attend'})}}
@@ -268,7 +270,7 @@ function updateCamera(dt){
  shake=Math.max(0,shake-dt*1.6);camera.rotation.set(player.pitch+Math.sin(time*47)*shake*.018,player.yaw+Math.sin(time*39)*shake*.014,0);
  // hand pose: idle, wind-up, or stroking a dino
  const h=hand,w=charge>=0?Math.min(charge,1):0,k=Math.min(1,dt*10);let x=.34,y=-.3+Math.sin(player.bob)*.012,z=-.62,rx=.25;if(w){x=.34;y=-.12+w*.14;z=-.42+w*.2;rx=.7+w*.7}if(petting){x=.1+Math.sin(time*4.5)*.11;y=-.13+Math.cos(time*9)*.018;z=-.75;rx=.42}
- h.position.set(lerp(h.position.x,x,k),lerp(h.position.y,y,k),lerp(h.position.z,z,k));h.rotation.set(lerp(h.rotation.x,rx,k),petting?.6+Math.sin(time*4.5)*.2:0,0);holdFruit.visible=item=='fruit'&&fruitN>0&&!petting;camera.updateMatrixWorld(true);
+ h.position.set(lerp(h.position.x,x,k),lerp(h.position.y,y,k),lerp(h.position.z,z,k));h.rotation.set(lerp(h.rotation.x,rx,k),petting?.6+Math.sin(time*4.5)*.2:0,0);if(hand.glove)hand.glove.rotation.z=lerp(hand.glove.rotation.z,petting||toy.state!='hand'&&item!='fruit'?0:Math.PI,Math.min(1,dt*9));holdFruit.visible=item=='fruit'&&fruitN>0&&!petting;camera.updateMatrixWorld(true);
 }
 function menuCam(){const a=time*.05+.6,x=CAMP.x+Math.cos(a)*13,z=CAMP.z+3+Math.sin(a)*13;camera.position.set(x,Math.max(height(x,z),0)+2.3,z);camera.lookAt(CAMP.x,height(CAMP.x,CAMP.z)+2.6,CAMP.z);hand.visible=false}
 
@@ -295,5 +297,5 @@ function loop(now){
  if(raw<.25){slow=lerp(slow,raw,.03);if(frames>150&&frames%90==0){if(slow>.03&&pixelRatio>.65){pixelRatio-=.2;renderer.setPixelRatio(pixelRatio);resize()}else if(slow>.036&&sun.shadow.mapSize.x>1024){sun.shadow.mapSize.set(1024,1024);sun.shadow.map?.dispose();sun.shadow.map=null}}}
  renderer.render(scene,camera);
 }
-netInit();$('play').disabled=false;$('play').textContent='Play';requestAnimationFrame(loop);
+wearGlove();netInit();$('play').disabled=false;$('play').textContent='Play';requestAnimationFrame(loop);
 addEventListener('pagehide',save);

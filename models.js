@@ -1,5 +1,6 @@
 // Detailed sculpted models, attached to the same moving skeleton the simple dinos use.
 // T. rex: "Tyrant King - Tyrannosaurus" by Marcel Schanz (sketchfab.com/mschanz), CC BY 4.0. Simplified, recoloured slightly and rigged for this game.
+// Player's hand: "Hand and arm for first person perspective" by Igor.Jop (sketchfab.com/Igor.Jop), CC BY 4.0. Simplified and brightened.
 // Truidon: "Troodon" by TheAquaticSpinosaurid (sketchfab.com/TheCyanSpino), CC BY 4.0. Simplified and rigged for this game.
 SPECIES.rex={...SPECIES.rex,model:'trex',hl:1.5,z:[-1.6,3.9],
  rings:[[-5.82,2.6,.04,.04],[-4.3,2.58,.1,.16],[-2.76,2.55,.24,.32],[-1.21,2.5,.42,.52],[.02,2.48,.74,.76],[1.1,2.5,.72,.8],[1.95,2.6,.62,.74],[2.49,2.8,.44,.66],[2.96,3,.36,.5]],
@@ -76,4 +77,5 @@ const load=(name,parts,...pics)=>Promise.all([fetch('models/'+name+'.bin').then(
    if(parts){g.setAttribute('part',new THREE.BufferAttribute(take(Uint8Array,v*4),4));g.setAttribute('pull',new THREE.BufferAttribute(take(Uint8Array,v*4),4))}g.setIndex(new THREE.BufferAttribute(take(Uint16Array,n),1));return g});
   MODELS[name]={geos,maps,cards:parts}}).catch(()=>{}); // if a model cannot load, the simple dinosaur stays
  load('trex',0,'trex.jpg','trex-eye.jpg');load('truidon',1,'truidon.jpg','truidon-feathers.webp');
+ load('hand',0,'hand.jpg','hand-sleeve.jpg').then(()=>{if(typeof wearGlove=='function')wearGlove()});
 }

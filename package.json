@@ -1,0 +1,6 @@
+{
+  "name": "walk-with-the-dinosaurs",
+  "private": true,
+  "type": "module",
+  "dependencies": { "ws": "^8.18.0" }
+}
