@@ -56,10 +56,10 @@ const kindOf={ball:'ball',stick:'stick',disc:'disc'};
 function release(p){ // p = 0..1 throw power
  const from=T1.set(.2,-.12,-.5).applyMatrix4(camera.matrixWorld),dir=camera.getWorldDirection(FWD).clone();
  if(item=='fruit'){if(fruitN<=0)return toast('Pick more fruit from a bush');fruitN--;bar();const near=target&&target.type=='dino'?target:null;
-  if(near){feed(near);return}const m=mesh(fruitGeo);m.position.copy(from);scene.add(m);fruits.push({m,pos:m.position,vel:dir.multiplyScalar(6+p*14).add(new V3(0,3,0)),t:0});hiss(900,1,.18,.15);return}
- if(toy.state!='hand'){if(toy.state=='mouth'||dinos.some(d=>d.state=='chase'))return;toy.state='hand'}
+  if(near){take(near);feed(near);return}const m=mesh(fruitGeo);m.position.copy(from);scene.add(m);fruits.push({m,pos:m.position,vel:dir.multiplyScalar(6+p*14).add(new V3(0,3,0)),t:0});hiss(900,1,.18,.15);return}
+ if(toy.state!='hand'){if(toy.state=='mouth'||dinos.some(d=>!d.ro&&d.state=='chase'))return;toy.state='hand'}
  toy.kind=item;toy.state='air';toy.t=0;toy.caught=false;toy.pos.copy(from);toy.vel.copy(dir).multiplyScalar(8+p*(item=='disc'?15:19));toy.vel.y+=item=='disc'?1.6:3.2;hiss(800,1,.25,.22);
- let n=0;for(const d of dinos.slice().sort((a,b)=>a.distTo(player.pos.x,player.pos.z)-b.distTo(player.pos.x,player.pos.z)))if(d.fetch&&d!==ride&&d.state!='eat'&&d.alt<=0&&n<5&&d.distTo(player.pos.x,player.pos.z)<(d.wild?30:60)&&(!d.big||d.love>=RIDE_AT)){d.state='chase';d.wait=n*.13+rr(0,.15);d.t=30;d.lowT=0;d.flopT=0;n++;if(n<3)d.say(.7)}
+ let n=0;for(const d of dinos.slice().sort((a,b)=>a.distTo(player.pos.x,player.pos.z)-b.distTo(player.pos.x,player.pos.z)))if(d.fetch&&d!==ride&&d.state!='eat'&&d.alt<=0&&n<5&&d.distTo(player.pos.x,player.pos.z)<(d.wild?30:60)&&(!d.big||d.love>=RIDE_AT)&&take(d)){d.state='chase';d.wait=n*.13+rr(0,.15);d.t=30;d.lowT=0;d.flopT=0;n++;if(n<3)d.say(.7)}
  if(!n)toast('No fetchers nearby. Press Q to whistle');
 }
 const physics=(o,k,dt)=>{o.vel.y-=k.g*dt;o.vel.multiplyScalar(1-dt*.12);o.pos.addScaledVector(o.vel,dt);const p=o.pos,ox=p.x,oz=p.z;p.x=clamp(p.x,-BOUND,BOUND);p.z=clamp(p.z,-BOUND,BOUND);
@@ -68,17 +68,17 @@ const physics=(o,k,dt)=>{o.vel.y-=k.g*dt;o.vel.multiplyScalar(1-dt*.12);o.pos.ad
  else if(p.y<g){p.y=g;if(o.vel.y<-1.4){o.vel.y*=-k.b;tone('sine',190,90,.1,.2*vol(p))}else o.vel.y=0;const e=.8,sx=(height(p.x+e,p.z)-height(p.x-e,p.z))/(2*e),sz=(height(p.x,p.z+e)-height(p.x,p.z-e))/(2*e),f=1-Math.min(1,dt*2.6);o.vel.x=o.vel.x*f-sx*3*dt;o.vel.z=o.vel.z*f-sz*3*dt}};
 function updateToys(dt){
  toy.t+=dt;const K=TOYS[toy.kind];for(const k in TOYS){TOYS[k].m.visible=false;TOYS[k].m.scale.setScalar(1)}const m=TOYS[toy.state=='hand'&&item!='fruit'?item:toy.kind].m;
- if(toy.state=='hand'){if(item!='fruit'&&!petting){m.visible=true;m.scale.setScalar(.42);const wind=charge>=0?Math.min(charge,1):0;T1.set(0,item=='stick'?.045:.075,-.07).applyMatrix4(hand.matrixWorld);m.position.copy(T1);m.quaternion.copy(camera.quaternion);if(item=='disc')m.rotateX(.25+wind*.4)}}
+ if(toy.state=='hand'){if(item!='fruit'&&!petting&&!BIN.on){m.visible=true;m.scale.setScalar(.42);const wind=charge>=0?Math.min(charge,1):0;T1.set(0,item=='stick'?.045:.075,-.07).applyMatrix4(hand.matrixWorld);m.position.copy(T1);m.quaternion.copy(camera.quaternion);if(item=='disc')m.rotateX(.25+wind*.4)}}
  else if(toy.state=='mouth'){m.visible=true;const d=toy.by;d.head.localToWorld(toy.pos.set(0,-.17,.78));m.position.copy(toy.pos);m.quaternion.copy(d.root.quaternion)}
  else{m.visible=true;physics(toy,K,dt);m.position.copy(toy.pos);const v=Math.hypot(toy.vel.x,toy.vel.z);if(toy.kind=='disc'){m.rotation.set(0,time*18*Math.min(1,v),0)}else{m.rotation.x+=v*dt*4;m.rotation.y+=v*dt}
-  if(toy.t>1&&toy.pos.distanceTo(camera.position)<2.4&&!dinos.some(d=>d.state=='chase')||toy.t>45){toy.state='hand';dinos.forEach(d=>{if(d.state=='chase')d.state='attend'})}}
- for(let i=fruits.length;i--;){const f=fruits[i];f.t+=dt;physics(f,{g:13,r:.1,b:.3},dt);if(!f.by&&f.t>.5){let b=null,bd=40;for(const d of dinos){const q=d.distTo(f.pos.x,f.pos.z);if(q<bd&&d!==ride&&['idle','wander','graze','attend','come'].includes(d.state)&&d.alt<=0){b=d;bd=q}}if(b){f.by=b;b.state='eat';b.food=f;b.t=25}}
+  if(toy.t>1&&toy.pos.distanceTo(camera.position)<2.4&&!dinos.some(d=>!d.ro&&d.state=='chase')||toy.t>45){toy.state='hand';dinos.forEach(d=>{if(!d.ro&&d.state=='chase')d.state='attend'})}}
+ for(let i=fruits.length;i--;){const f=fruits[i];f.t+=dt;physics(f,{g:13,r:.1,b:.3},dt);if(!f.by&&f.t>.5){let b=null,bd=40;for(const d of dinos){const q=d.distTo(f.pos.x,f.pos.z);if(q<bd&&d!==ride&&['idle','wander','graze','attend','come'].includes(d.state)&&d.alt<=0){b=d;bd=q}}if(b&&take(b)){f.by=b;b.state='eat';b.food=f;b.t=25}}
   if(f.t>50){scene.remove(f.m);fruits.splice(i,1)}}
 }
 
 // ---------- friendship ----------
 function addLove(d,n){const a=d.love;d.love=Math.min(100,d.love+n);if(d.big&&a<RIDE_AT&&d.love>=RIDE_AT){toast(`${d.name} trusts you! Press F to ride`);jingle([523,659,784,1046])}S.love[d.key]=Math.round(d.love);dirty=true}
-function feed(d){d.jawT=.55;d.chewT=1.3;setTimeout(()=>hiss(1500,2,.12,.2*vol(d.pos)),200);addLove(d,12);d.emote(3);d.say(.6);S.fed++;dirty=true;if(d.state!='ridden')d.state='attend',d.t=5}
+function feed(d){if(!d.ro){d.jawT=.55;d.chewT=1.3}setTimeout(()=>hiss(1500,2,.12,.2*vol(d.pos)),200);addLove(d,12);d.emote(3);d.say(.6);S.fed++;dirty=true;if(!d.ro&&d.state!='ridden')d.state='attend',d.t=5}
 function brain(d,dt){
  const P=player.pos,dist=d.distTo(P.x,P.z);d.t-=dt;d.want=0;d.turning=0;
  if(d.chewT>0){d.chewT-=dt;d.jawT=d.chewT>0?.1+Math.abs(Math.sin(d.chewT*13))*.3:0}
@@ -108,11 +108,11 @@ function brain(d,dt){
 
 // ---------- your own names (the species always stays visible) ----------
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-function dub(d){d.name0??=d.name;d.label0??=d.label;const n=S.names[d.key];d.name=n||d.name0;d.label=n&&d.wild?d.name0+', '+d.label0:d.label0;return d}
+function dub(d){d.name0??=d.name;d.label0??=d.label;const n=S.names[d.key]||NET.names[d.key];d.name=n||d.name0;d.label=n&&d.wild?d.name0+', '+d.label0:d.label0;return d}
 let naming=null,nameBack=false;
 function openNamer(d,back){if(!d)return toast('Get closer to a dinosaur to name it');naming=d;nameBack=!!back;$('book').hidden=true;for(const k in keys)keys[k]=0;charge=-1;petting=null;paused=true;document.exitPointerLock&&document.exitPointerLock();
  $('nsp').textContent=d.wild?d.name0:d.label0;$('nin').value=S.names[d.key]||'';$('nin').placeholder=d.name0;$('namer').hidden=false;$('nin').focus()}
-function closeNamer(keep){const d=naming;if(!d)return;if(keep){const n=$('nin').value.replace(/\s+/g,' ').trim();if(n&&n!=d.name0)S.names[d.key]=n;else delete S.names[d.key];for(const o of dinos)if(o.key==d.key)dub(o);save()}
+function closeNamer(keep){const d=naming;if(!d)return;if(keep){const n=$('nin').value.replace(/\s+/g,' ').trim();if(n&&n!=d.name0)S.names[d.key]=n;else delete S.names[d.key];for(const o of dinos)if(o.key==d.key)dub(o);save();if(NET.on)cast({t:'name',k:d.key,v:S.names[d.key]||''})}
  naming=null;$('namer').hidden=true;$('nin').blur();if(nameBack)book(true);else resume();if(keep){toast(`Say hi to ${d.name}!`);d.emote(3);d.say(.7)}}
 $('nok').onclick=()=>closeNamer(true);$('nno').onclick=()=>closeNamer(false);$('nin').addEventListener('keydown',e=>{e.stopPropagation();if(e.code=='Enter'||e.code=='NumpadEnter')closeNamer(true);else if(e.code=='Escape')closeNamer(false)});
 
@@ -121,6 +121,7 @@ function toggleRide(){
  if(ride){const d=ride,a=d.yaw+Math.PI/2;ride=null;d.state='attend';d.t=6;d.jawT=0;player.pos.set(d.pos.x+Math.sin(a)*(d.r+1),0,d.pos.z+Math.cos(a)*(d.r+1));pushOut(player.pos,.4);player.pos.y=Math.max(camera.position.y-1.65,height(player.pos.x,player.pos.z));player.vy=0;d.home={x:d.pos.x,z:d.pos.z};return}
  const d=target&&target.type=='dino'?target:null;if(!d)return;if(!d.big)return toast(d.sp.playful?`${d.name} would rather play than be ridden. Try a pet or fetch`:`${d.name} is too small to ride. Try a hug`);
  if(d.love<RIDE_AT)return toast(`Pet or feed ${d.name} until you have 2 hearts`);
+ if(!take(d))return toast(`${d.name} is busy with a friend right now`);
  ride=d;petting=null;d.state='ridden';d.lowT=0;d.flopT=0;d.spin=0;d.say(.8);S.rides[d.key]=1;dirty=true;toast(d.sp.wings?`Flying ${d.name}! Hold Space to go up`:`Riding ${d.name}!`)
 }
 function updateRide(dt,mx,mz){
@@ -139,38 +140,42 @@ function updateRide(dt,mx,mz){
 function findTarget(){
  let best=null,bs=1e9;const p=player.pos,f=FWD.set(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
  if(ride)return null;
- for(const d of dinos){const q=d.distTo(p.x,p.z);if(q>2.7)continue;const s=Math.sin(d.yaw),c=Math.cos(d.yaw);let hit=9;for(const z of[d.z0,0,d.z1]){const dx=d.pos.x+s*z-p.x,dz=d.pos.z+c*z-p.z,l=Math.hypot(dx,dz)||1;hit=Math.min(hit,1-(dx*f.x+dz*f.z)/l)}if(hit>.55)continue;const sc=q+hit*3;if(sc<bs){bs=sc;best=d}}
+ for(const d of dinos){if(d.ro&&d.state=='ridden')continue;const q=d.distTo(p.x,p.z);if(q>2.7)continue;const s=Math.sin(d.yaw),c=Math.cos(d.yaw);let hit=9;for(const z of[d.z0,0,d.z1]){const dx=d.pos.x+s*z-p.x,dz=d.pos.z+c*z-p.z,l=Math.hypot(dx,dz)||1;hit=Math.min(hit,1-(dx*f.x+dz*f.z)/l)}if(hit>.55)continue;const sc=q+hit*3;if(sc<bs){bs=sc;best=d}}
  for(const o of[...eggs,...bushes]){if(o.type=='egg'&&S.eggs[MAP+o.name])continue;if(o.type=='bush'&&o.ripe<1)continue;const dx=o.pos.x-p.x,dz=o.pos.z-p.z,l=Math.hypot(dx,dz);if(l>2.6||Math.abs(o.pos.y-p.y)>3||(dx*f.x+dz*f.z)/l<.6)continue;if(l<bs){bs=l;best=o}}
  return best}
 function interact(dt){ // E held
  const o=petting||target;if(!o)return;
  if(o.type=='bush'){if(!keys.E1)return;keys.E1=0;o.ripe=0;o.fruit.visible=false;fruitN+=3;bar();toast('You picked 3 jungle fruit');jingle([520,700]);return}
  if(o.type=='egg'){o.warm+=dt*.45;o.mesh.rotation.z=Math.sin(time*26)*.12*o.warm;if(Math.random()<dt*5)fx('heart',o.pos);if(o.warm>=1)hatch(o);return}
- if(['chase','return'].includes(o.state)||o.state=='trick'&&!o.auto||o.alt>0)return;if(o.auto){o.auto=false;o.spin=0}if(o.distTo(player.pos.x,player.pos.z)>3.2){petting=null;return}
- if(petting!==o){petting=o;o.petN=0;o.purrT=0}o.state='pet';o.happy=1;{o.headPos(T1);const dx=T1.x-camera.position.x,dy=T1.y-camera.position.y,dz=T1.z-camera.position.z,k=Math.min(1,dt*2);player.yaw+=angDiff(Math.atan2(-dx,-dz),player.yaw)*k;player.pitch=lerp(player.pitch,clamp(Math.atan2(dy,Math.hypot(dx,dz)),-1.1,.6),k)}o.petN+=dt;o.purrT-=dt;if(o.purrT<0){o.purrT=.55;purr(o);fx('heart',o.big&&o.headPos(T2).distanceTo(camera.position)>5?T2.set(0,-.2,-1.6).applyMatrix4(camera.matrixWorld):o.headPos(T2))}
+ if(['chase','return'].includes(o.state)||o.state=='trick'&&!o.auto||o.alt>0)return;if(o.auto){o.auto=false;o.spin=0}if(o.distTo(player.pos.x,player.pos.z)>3.2){petting=null;return}const mine=take(o); // two friends can pet the same dino
+ if(petting!==o){petting=o;o.petN=0;o.purrT=0}if(mine)o.state='pet';o.happy=1;{o.headPos(T1);const dx=T1.x-camera.position.x,dy=T1.y-camera.position.y,dz=T1.z-camera.position.z,k=Math.min(1,dt*2);player.yaw+=angDiff(Math.atan2(-dx,-dz),player.yaw)*k;player.pitch=lerp(player.pitch,clamp(Math.atan2(dy,Math.hypot(dx,dz)),-1.1,.6),k)}o.petN+=dt;o.purrT-=dt;if(o.purrT<0){o.purrT=.55;purr(o);fx('heart',o.big&&o.headPos(T2).distanceTo(camera.position)>5?T2.set(0,-.2,-1.6).applyMatrix4(camera.matrixWorld):o.headPos(T2))}
  addLove(o,dt*9);if(o.petN>.6&&!S.pets[o.key]){S.pets[o.key]=1;dirty=true}
- if(!o.big&&o.petN>1.8&&o.love>=55&&!o.flopT){o.flopT=1;o.say(.7);toast(`${o.name} wants a belly rub!`);S.belly++}
+ if(mine&&!o.big&&o.petN>1.8&&o.love>=55&&!o.flopT){o.flopT=1;o.say(.7);toast(`${o.name} wants a belly rub!`);S.belly++}
 }
-function hatch(o,quiet){S.eggs[MAP+o.name]=1;dirty=true;o.mesh.visible=false;const sp=SPECIES[o.kind],sc=1.5/BASELEN[o.kind]/(sp.scale||1),d=new Dino(o.kind,o.name,babyCols(o.kind),quiet?CAMP.x+rr(-12,12):o.pos.x,quiet?CAMP.z+rr(-4,16):o.pos.z+.9,{baby:true,scale:sc,label:'Baby '+LABEL[o.kind],love:45});dub(d);d.follow=quiet?0:120;
+function makeBaby(kind,name,x,z){return new Dino(kind,name,babyCols(kind),x,z,{baby:true,scale:1.5/BASELEN[kind]/(SPECIES[kind].scale||1),label:'Baby '+LABEL[kind],love:45})}
+function hatch(o,quiet){S.eggs[MAP+o.name]=1;dirty=true;o.mesh.visible=false;const old=dinos.find(q=>q.baby&&q.key==o.name),d=old||makeBaby(o.kind,o.name,quiet?CAMP.x+rr(-12,12):o.pos.x,quiet?CAMP.z+rr(-4,16):o.pos.z+.9);if(!old)tellNew(d);else if(!take(d))return;dub(d);d.follow=quiet?0:120;
  if(!quiet){d.state='attend';d.t=20;d.emote(8);d.say(1);d.vy=4;d.hop=.01;fx('leaf',o.pos,14);jingle([523,659,784,1046,1318]);toast(`Meet ${d.name}! Your baby loves fetch too`)}}
 const LABEL={trike:'Triceratops',brachio:'Brachiosaurus',rex:'T. rex',para:'Parasaurolophus',stego:'Stegosaurus',allo:'Allosaurus',carno:'Carnotaurus',spino:'Spinosaurus',raptor:'raptor',ostrich:'Gallimimus',ovi:'Oviraptor',theri:'Therizinosaurus',pachy:'Pachycephalosaurus',diplo:'Diplodocus',prosaur:'Plateosaurus',duck:'Edmontosaurus',runner:'Hypsilophodon',proto:'Protoceratops',anky:'Ankylosaurus',nodo:'Edmontonia'};
-function whistle(){if(call>0)return;call=1.2;tone('sine',1100,1900,.18,.2);tone('sine',1900,1300,.28,.2,{at:.2});let n=0;for(const d of dinos){if(d===ride||['chase','return','eat'].includes(d.state))continue;const q=d.distTo(player.pos.x,player.pos.z);if(!d.wild||(q<60&&d.love>=30)){d.state='come';d.t=60;d.follow=d.big?0:60;d.flopT=0;d.lowT=0;n++}}toast(n?`${n} dino${n>1?'s are':' is'} coming`:'Nobody heard you')}
+function whistle(){if(call>0)return;call=1.2;tone('sine',1100,1900,.18,.2);tone('sine',1900,1300,.28,.2,{at:.2});let n=0;for(const d of dinos){if(d===ride||['chase','return','eat'].includes(d.state))continue;const q=d.distTo(player.pos.x,player.pos.z);if((!d.wild||(q<60&&d.love>=30))&&take(d)){d.state='come';d.t=60;d.follow=d.big?0:60;d.flopT=0;d.lowT=0;n++}}toast(n?`${n} dino${n>1?'s are':' is'} coming`:'Nobody heard you')}
 function trick(){
- if(ride){if(ride.roarT>0)return;ride.roarT=1.5;voice(ride.sp.voice,ride.sp.pitch,ride.pos,1.5);if(ride.sp.voice=='roar')shake=1;for(const b of birds)b.o+=.6;return}
- let n=0;for(const d of dinos)if(!d.big&&d.love>=20&&d.distTo(player.pos.x,player.pos.z)<10&&['idle','attend','come','wander','graze'].includes(d.state)){d.state='trick';d.auto=false;d.trick=Math.random()*3|0;d.t=d.trick==2?2.2:1.6;d.spin=0;d.lowT=0;if(d.trick==2)d.flopT=1;d.say(.7);n++}toast(n?pick(['Ta-da!','What a trick!','Look at them go!']):'Get closer to a small dino to ask for a trick')}
+ if(ride){if(ride.roarT>0)return;ride.roarT=1.5;ride.say(1.5);if(ride.sp.voice=='roar')shake=1;for(const b of birds)b.o+=.6;return}
+ let n=0;for(const d of dinos)if(!d.big&&d.love>=20&&d.distTo(player.pos.x,player.pos.z)<10&&['idle','attend','come','wander','graze'].includes(d.state)&&take(d)){d.state='trick';d.auto=false;d.trick=Math.random()*3|0;d.t=d.trick==2?2.2:1.6;d.spin=0;d.lowT=0;if(d.trick==2)d.flopT=1;d.say(.7);n++}toast(n?pick(['Ta-da!','What a trick!','Look at them go!']):'Get closer to a small dino to ask for a trick')}
 
 // ---------- wild dinosaurs stream in around you ----------
-let wildT=1;const here=(d,m=MAP)=>d.all||d.map==m,roster=DEX.filter(d=>here(d)),locals=roster.filter(d=>d.all);
-function wildSpot(sp,near,far,ahead){for(let i=0;i<30;i++){const a=ahead?player.yaw+Math.PI+rr(-.5,.5):rr(0,6.3),r=rr(near,far),x=player.pos.x+Math.sin(a)*r,z=player.pos.z+Math.cos(a)*r;if(Math.abs(x)<172&&z>-155&&z<175&&height(x,z)>.3&&Math.abs(height(x+2,z)-height(x-2,z))<2.5&&!pushOut(T1.set(x,0,z),1.5)&&!dinos.some(d=>d.pos.distanceTo(T2.set(x,d.pos.y,z))<8))return[x,z]}}
-function spawnWild(sp,near=38,far=85,ahead){const s=wildSpot(sp,near,far,ahead);if(!s)return null;const d=wildDino(sp,s[0],s[1]);if(S.love[d.key])d.love=S.love[d.key];return dub(d)}
-function updateWild(dt){wildT-=dt;if(wildT>0)return;wildT=.7;const W=dinos.filter(d=>d.wild);
- for(const d of W)if(d!==ride&&d!==petting&&toy.by!==d&&d.distTo(player.pos.x,player.pos.z)>125){for(const f of fruits)if(f.by===d)f.by=null;removeDino(d);return}
+let wildT=1,wildC=player.pos;const here=(d,m=MAP)=>d.all||d.map==m,roster=DEX.filter(d=>here(d)),locals=roster.filter(d=>d.all);
+function wildSpot(sp,near,far,ahead){for(let i=0;i<30;i++){const a=ahead?player.yaw+Math.PI+rr(-.5,.5):rr(0,6.3),r=rr(near,far),x=wildC.x+Math.sin(a)*r,z=wildC.z+Math.cos(a)*r;if(Math.abs(x)<172&&z>-155&&z<175&&height(x,z)>.3&&Math.abs(height(x+2,z)-height(x-2,z))<2.5&&!pushOut(T1.set(x,0,z),1.5)&&!dinos.some(d=>d.pos.distanceTo(T2.set(x,d.pos.y,z))<8))return[x,z]}}
+function spawnWild(sp,near=38,far=85,ahead){const s=wildSpot(sp,near,far,ahead);if(!s)return null;const d=wildDino(sp,s[0],s[1]);tellNew(d);if(S.love[d.key])d.love=S.love[d.key];return dub(d)}
+function updateWild(dt){if(NET.on&&!NET.host)return;wildT-=dt;if(wildT>0)return;wildT=.7;const W=dinos.filter(d=>d.wild),all=everyone();wildC=pick(all);streamWild(W,all);wildC=player.pos}
+function streamWild(W,all){
+ // during a dino watch, keep a few dinosaurs from the list around to be found
+ const want=watchLeft(),missing=want.filter(n=>!W.some(d=>d.key==n));if(missing.length&&want.length-missing.length<3){if(W.length>=11+all.length*4){const o=W.find(d=>!want.includes(d.key)&&!d.sp.playful&&d!==ride&&d!==petting&&toy.by!==d&&!busy(d)&&d.state!='eat'&&all.every(p=>d.distTo(p.x,p.z)>45));if(o){tellGone(o);removeDino(o)}}else spawnWild(DEXBY[pick(missing)],35,80);return}
+ for(const d of W)if(d!==ride&&d!==petting&&toy.by!==d&&!busy(d)&&all.every(p=>d.distTo(p.x,p.z)>125)){for(const f of fruits)if(f.by===d)f.by=null;tellGone(d);removeDino(d);return}
  for(const s of locals)if(!W.some(d=>d.key==s.name)){spawnWild(s,28,60);return}
- if(W.length<15){const have=new Set(W.map(d=>d.key)),fresh=roster.filter(s=>!S.seen[s.name]&&!have.has(s.name)),pool=fresh.length&&Math.random()<.85?fresh:roster.filter(s=>!have.has(s.name));if(pool.length)spawnWild(pick(pool))}}
+ if(W.length<11+all.length*4){const have=new Set(W.map(d=>d.key)),fresh=roster.filter(s=>!S.seen[s.name]&&!have.has(s.name)),pool=fresh.length&&Math.random()<.85?fresh:roster.filter(s=>!have.has(s.name));if(pool.length)spawnWild(pick(pool))}}
 function discover(){for(const d of dinos)if(d.wild&&!S.seen[d.key]&&d.distTo(player.pos.x,player.pos.z)<14){S.seen[d.key]=1;dirty=true;toast(`Discovered ${d.key}! ${Object.keys(S.seen).length} of ${DEX.length}`);jingle([784,988])}}
-function visit(sp){if(!here(sp)){try{sessionStorage.setItem('walkdino.visit',sp.name)}catch(e){}save();goMap(sp.map);return}
- let d=dinos.find(d=>d.wild&&d.key==sp.name);if(!d){const W=dinos.filter(d=>d.wild&&d!==ride);if(W.length>16)removeDino(W[0]);d=spawnWild(sp,14,22,true)||spawnWild(sp,14,45)}if(d){d.state='come';d.t=40;d.love=Math.max(d.love,30);toast(`${d.name} is on the way`)}else toast('No room here. Try a clearing')}
-function goMap(m){save();try{localStorage.setItem('walkdino.map',m)}catch(e){}history.replaceState(null,'','#'+m);location.reload()}
+function visit(sp){if(!here(sp)){if(NET.on&&!NET.host)return netMap();try{sessionStorage.setItem('walkdino.visit',sp.name)}catch(e){}save();goMap(sp.map);return}
+ let d=dinos.find(d=>d.wild&&d.key==sp.name);if(!d){const W=dinos.filter(d=>d.wild&&d!==ride&&!busy(d));if(W.length>12+everyone().length*4){tellGone(W[0]);removeDino(W[0])}d=spawnWild(sp,14,22,true)||spawnWild(sp,14,45)}if(d&&!take(d))return toast(`${d.name} is busy with a friend right now`);if(d){d.state='come';d.t=40;d.love=Math.max(d.love,30);toast(`${d.name} is on the way`)}else toast('No room here. Try a clearing')}
+function goMap(m,follow){if(!follow&&!netMap(m))return;save();try{localStorage.setItem('walkdino.map',m)}catch(e){}history.replaceState(null,'','#'+m);setTimeout(()=>location.reload(),NET.on?250:0)}
 
 // ---------- HUD ----------
 const heart=(on)=>`<svg viewBox="0 0 64 60"><path d="${heartP}" fill="${on?'#ff3d5c':'#8886'}"/></svg>`,hearts=l=>[0,1,2,3,4].map(i=>heart(l>=(i+1)*20-1)).join('');
@@ -197,7 +202,7 @@ const mapBg=(()=>{const c=document.createElement('canvas');c.width=c.height=200;
 function drawMap(){const x=$('map').getContext('2d'),k=1.7,P=player.pos;x.setTransform(1,0,0,1,0,0);x.fillStyle='#17352a';x.fillRect(0,0,264,264);x.translate(132,132);x.rotate(player.yaw);const X=v=>(v-P.x)*k,Z=v=>(v-P.z)*k;x.drawImage(mapBg,X(-200),Z(-200),400*k,400*k);
  for(const e of eggs)if(!S.eggs[MAP+e.name]&&Math.hypot(e.x-P.x,e.z-P.z)<75){x.fillStyle='#fff';x.beginPath();x.ellipse(X(e.x),Z(e.z),6,8,0,0,7);x.fill()}
  for(const d of dinos){x.fillStyle=d.wild?(S.seen[d.key]?'#fff6d8':'#ffd12e'):'#ff3d5c';x.strokeStyle='#000a';x.lineWidth=2;x.beginPath();x.arc(X(d.pos.x),Z(d.pos.z),d.big?7:4.5,0,7);x.fill();x.stroke()}
- x.setTransform(1,0,0,1,132,132);x.fillStyle='#fff';x.strokeStyle='#000';x.beginPath();x.moveTo(0,-12);x.lineTo(8,9);x.lineTo(0,4);x.lineTo(-8,9);x.closePath();x.fill();x.stroke()}
+ netDots(x,X,Z);x.setTransform(1,0,0,1,132,132);x.fillStyle='#fff';x.strokeStyle='#000';x.beginPath();x.moveTo(0,-12);x.lineTo(8,9);x.lineTo(0,4);x.lineTo(-8,9);x.closePath();x.fill();x.stroke()}
 
 // ---------- journal ----------
 const mapCards=()=>MAPS.map(m=>`<button class="mapb ${m==MAP?'on':''}" data-m="${m}" style="background:${BIOMES[m].hex}">${BIOMES[m].name}<small>${BIOMES[m].who}</small></button>`).join('');
@@ -208,9 +213,9 @@ function dexList(){const q=$('q').value.trim().toLowerCase(),m=$('qm').value,l=D
  $('dl').innerHTML=l.map(d=>`<div class="r"><div><b>${S.names[d.name]?esc(S.names[d.name])+', '+d.name:d.name}</b>${S.seen[d.name]?' (discovered)':''}<small>${d.label}, ${d.known?d.len+' m long':'size uncertain'}, ${d.all?'every map':BIOMES[d.map].name}</small></div><button data-n="${d.name}">${here(d)?'Call over':'Go visit'}</button></div>`).join('')}
 $('q').addEventListener('input',dexList);$('qm').addEventListener('change',dexList);
 $('dl').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const s=DEXBY[b.dataset.n];book(false);visit(s)}});
-function tab(t){for(const b of document.querySelectorAll('.tabs button'))b.classList.toggle('on',b.dataset.t==t);for(const k of['goals','dex','maps'])$('p-'+k).hidden=k!=t;if(t=='dex')dexList()}
+function tab(t){for(const b of document.querySelectorAll('.tabs button'))b.classList.toggle('on',b.dataset.t==t);for(const k of['goals','dex','maps','watch','friends'])$('p-'+k).hidden=k!=t;if(t=='dex')dexList()}
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t)});
-function book(on){if(on===!$('book').hidden)return;$('book').hidden=!on;for(const k in keys)keys[k]=0;charge=-1;if(on){paused=true;document.exitPointerLock&&document.exitPointerLock();$('jt').innerHTML='<h3>Goals</h3>'+GOALS.map(g=>`<div class="r ${g[1]()>=g[2]?'done':''}"><span>${g[0]}</span><b>${Math.min(g[1](),g[2])}/${g[2]}</b></div>`).join('');
+function book(on){if(on===!$('book').hidden)return;$('book').hidden=!on;$(on?'p-friends':'fslot').append($('friends'));for(const k in keys)keys[k]=0;charge=-1;if(on){paused=true;document.exitPointerLock&&document.exitPointerLock();$('jt').innerHTML='<h3>Goals</h3>'+GOALS.map(g=>`<div class="r ${g[1]()>=g[2]?'done':''}"><span>${g[0]}</span><b>${Math.min(g[1](),g[2])}/${g[2]}</b></div>`).join('');
   $('jd').innerHTML='<h3>Your crew</h3>'+dinos.filter(d=>!d.wild).map(d=>`<div class="r"><span>${esc(d.name)}<small>${d.label}, ${Math.round(Math.max(0,d.distTo(player.pos.x,player.pos.z)))} m away</small></span><span class="rn">${hearts(d.love)}<button data-r="${dinos.indexOf(d)}" aria-label="Rename ${esc(d.name)}">Rename</button></span></div>`).join('');tab(document.querySelector('.tabs .on')?.dataset.t||'goals')}else resume()}
 $('jx').onclick=()=>book(false);$('jd').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openNamer(dinos[b.dataset.r],true)});
 const nameTarget=()=>ride||petting||(target&&target.type=='dino'?target:null);
@@ -219,10 +224,10 @@ const nameTarget=()=>ride||petting||(target&&target.type=='dino'?target:null);
 const keys={},cv=$('c');
 const KEYMAP={ShiftLeft:'Shift',ShiftRight:'Shift',KeyE:'E'};
 addEventListener('keydown',e=>{if(e.target.matches&&e.target.matches('input,select')){if(e.code=='Escape')book(false);return}if(!started||naming)return;if(e.code=='KeyJ'||(e.code=='Escape'&&!$('book').hidden)){book($('book').hidden);return}if(paused)return;
- const k=KEYMAP[e.code]||e.code;if(['Space','Tab'].includes(e.code)||e.code.startsWith('Arrow'))e.preventDefault();if(!e.repeat){if(k=='E')keys.E1=1;if(k=='KeyF')toggleRide();if(k=='KeyQ')whistle();if(k=='KeyR')trick();if(k=='KeyN'){e.preventDefault();openNamer(nameTarget());return}if(k=='KeyG'&&charge<0)charge=0;if(k=='KeyM'){muted=!muted;if(master)master.gain.value=muted?0:.8;toast(muted?'Sound off':'Sound on')}const i=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code);if(i>=0)setItem(['ball','stick','disc','fruit'][i])}keys[k]=1});
+ const k=KEYMAP[e.code]||e.code;if(['Space','Tab'].includes(e.code)||e.code.startsWith('Arrow'))e.preventDefault();if(!e.repeat){if(k=='E')keys.E1=1;if(k=='KeyF')toggleRide();if(k=='KeyQ')whistle();if(k=='KeyR')trick();if(k=='KeyB')toggleBin();if(k=='KeyN'){e.preventDefault();openNamer(nameTarget());return}if(k=='KeyG'&&charge<0)charge=0;if(k=='KeyM'){muted=!muted;if(master)master.gain.value=muted?0:.8;toast(muted?'Sound off':'Sound on')}const i=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code);if(i>=0)setItem(['ball','stick','disc','fruit'][i])}keys[k]=1});
 addEventListener('keyup',e=>{const k=KEYMAP[e.code]||e.code;keys[k]=0;if(k=='KeyG'&&charge>=0){release(Math.min(charge,1));charge=-1}});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;charge=-1});
-const look=(dx,dy,s=.0023)=>{player.yaw-=dx*s;player.pitch=clamp(player.pitch-dy*s,-1.45,1.45)};
+const look=(dx,dy,s=.0023)=>{s*=camera.fov/(BIN.fov||camera.fov);player.yaw-=dx*s;player.pitch=clamp(player.pitch-dy*s,-1.45,1.45)};
 function lock(){if(touch||dragLook)return;try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>noLock())}catch(e){noLock()}}
 let everLocked=false;function noLock(){if(!everLocked&&!dragLook){dragLook=true;toast('Drag to look. Hold G to throw')}}
 document.addEventListener('pointerlockerror',noLock);
@@ -231,7 +236,7 @@ function pause(){paused=true;for(const k in keys)keys[k]=0;charge=-1;$('menu').h
 function resume(){paused=false;$('menu').hidden=true;$('hud').hidden=false;$('play').blur();document.activeElement?.blur?.();audioOn();lock()}
 $('play').onclick=()=>{const first=!started;started=true;resume();if(first){player.yaw=0;toast(BIOMES[MAP].name);if(touch){$('touch').hidden=false;document.body.classList.add('istouch')}let v=null;try{v=sessionStorage.getItem('walkdino.visit');sessionStorage.removeItem('walkdino.visit')}catch(e){}if(v&&DEXBY[v])setTimeout(()=>visit(DEXBY[v]),1200)}};
 let drag=null;
-cv.addEventListener('mousedown',e=>{if(paused||touch)return;if(dragLook){if(e.button==2)charge=0;else drag=1;return}if(!locked)return lock();if(e.button==0)charge=0});
+cv.addEventListener('mousedown',e=>{if(paused||touch)return;if(dragLook){if(e.button==2)charge=0;else drag=1;return}if(!locked)return lock();if(e.button==0&&!BIN.on)charge=0});
 addEventListener('mouseup',()=>{drag=null;if(charge>=0&&!keys.KeyG){release(Math.min(charge,1));charge=-1}});
 addEventListener('mousemove',e=>{if(paused)return;if(locked||drag)look(clamp(e.movementX,-150,150),clamp(e.movementY,-150,150),locked?.0023:.005)});
 addEventListener('contextmenu',e=>e.preventDefault());
@@ -241,7 +246,7 @@ cv.addEventListener('pointerdown',e=>{if(e.pointerType=='mouse'||paused)return;i
 addEventListener('pointermove',e=>{if(js&&e.pointerId==js.id){let x=(e.clientX-js.x)/50,y=(e.clientY-js.y)/50;const l=Math.max(1,Math.hypot(x,y));js.dx=x/l;js.dy=y/l;$('stick').firstElementChild.style.transform=`translate(${js.dx*40}px,${js.dy*40}px)`}else if(lk&&e.pointerId==lk.id){look(e.clientX-lk.x,e.clientY-lk.y,.006);lk.x=e.clientX;lk.y=e.clientY}});
 const pend=e=>{if(js&&e.pointerId==js.id){js=null;$('stick').hidden=true;$('stick').firstElementChild.style.transform=''}if(lk&&e.pointerId==lk.id)lk=null};addEventListener('pointerup',pend);addEventListener('pointercancel',pend);
 const tb=(i,dn,up)=>{const b=$(i);b.addEventListener('pointerdown',e=>{e.preventDefault();dn()});if(up)for(const n of['pointerup','pointercancel','pointerleave'])b.addEventListener(n,up)};
-tb('tThrow',()=>{charge=0},()=>{if(charge>=0){release(Math.min(charge,1));charge=-1}});tb('tPet',()=>{keys.E=1;keys.E1=1},()=>keys.E=0);tb('tRide',toggleRide);tb('tJump',()=>keys.Space=1,()=>keys.Space=0);tb('tCall',whistle);tb('tTrick',trick);$('tBook').onclick=()=>book(true);$('tName').onclick=()=>openNamer(nameTarget());
+tb('tThrow',()=>{charge=0},()=>{if(charge>=0){release(Math.min(charge,1));charge=-1}});tb('tPet',()=>{keys.E=1;keys.E1=1},()=>keys.E=0);tb('tRide',toggleRide);tb('tJump',()=>keys.Space=1,()=>keys.Space=0);tb('tCall',whistle);tb('tTrick',trick);$('tBook').onclick=()=>book(true);$('tBin').onclick=()=>toggleBin();$('tName').onclick=()=>openNamer(nameTarget());
 
 // ---------- player ----------
 function updatePlayer(dt){
@@ -275,12 +280,14 @@ player.pos.y=height(player.pos.x,player.pos.z);bar();
 let last=performance.now(),slow=0,frames=0,birdT=2,saveT=0;
 function tick(dt){
  time+=dt;call-=dt;
- if(!paused){if(charge>=0)charge+=dt*1.1;updatePlayer(dt);target=findTarget();if(keys.E&&!ride)interact(dt);else petting=null;keys.E1=0;updateWild(dt)}
- if(!paused||!started)for(const d of dinos.slice()){const q=d.distTo(player.pos.x,player.pos.z);d.far=q>70;d.root.visible=q<190;d.acc=(d.acc||0)+dt;if(d.far&&(frames+dinos.indexOf(d))%4)continue;const t=Math.min(d.acc,.12);d.acc=0;if(d!==ride)brain(d,t);d.step(t);if(q<190)d.animate(t)}
+ if(!paused){if(charge>=0)charge+=dt*1.1;updatePlayer(dt);target=findTarget();if(keys.E&&!ride)interact(dt);else petting=null;keys.E1=0}
+ if(!paused||NET.on&&started)updateWild(dt);
+ if(!paused||!started||NET.on)for(const d of dinos.slice()){const q=d.distTo(player.pos.x,player.pos.z);d.far=q>70;d.root.visible=q<190;d.acc=(d.acc||0)+dt;if(d.far&&(frames+dinos.indexOf(d))%4)continue;const t=Math.min(d.acc,.12);d.acc=0;if(d.ro)netStep(d,t);else{if(d!==ride)brain(d,t);d.step(t)}if(q<190)d.animate(t)}
  for(const b of bushes)if(b.ripe<1){b.ripe+=dt/40;if(b.ripe>=1)b.fruit.visible=true}
- if(started){hand.visible=true;updateCamera(dt);if(!paused)updateToys(dt);hud(dt)}else menuCam();
+ if(started){hand.visible=true;updateCamera(dt);watchTick(dt);if(!paused||NET.on)updateToys(dt);hud(dt)}else menuCam();
  updateFx(dt);updateCritters(time,camera.position);updateSetPieces(dt,time,camera.position);updateSky(paused&&started?0:dt,camera.position);
  if(AC){birdT-=dt;if(birdT<0){birdT=rr(1.5,6);if(MAP!='snow'&&nightAmt<.6){const f=rr(1600,3400),n=2+Math.random()*4|0;for(let i=0;i<n;i++)tone('sine',f,f*rr(.8,1.35),.1,.035,{at:i*.13})}}audioOn.river.gain.value=.16*(1-ss(0,26,Math.max(0,riverD(camera.position.x,camera.position.z))))+.35*(1-ss(10,80,Math.hypot(camera.position.x-riverX(FALLZ),camera.position.z-FALLZ)))}
+ netTick(dt);
  saveT-=dt;if(dirty&&saveT<0){saveT=2;save()}
 }
 function loop(now){
@@ -288,5 +295,5 @@ function loop(now){
  if(raw<.25){slow=lerp(slow,raw,.03);if(frames>150&&frames%90==0){if(slow>.03&&pixelRatio>.65){pixelRatio-=.2;renderer.setPixelRatio(pixelRatio);resize()}else if(slow>.036&&sun.shadow.mapSize.x>1024){sun.shadow.mapSize.set(1024,1024);sun.shadow.map?.dispose();sun.shadow.map=null}}}
  renderer.render(scene,camera);
 }
-$('play').disabled=false;$('play').textContent='Play';requestAnimationFrame(loop);
+netInit();$('play').disabled=false;$('play').textContent='Play';requestAnimationFrame(loop);
 addEventListener('pagehide',save);

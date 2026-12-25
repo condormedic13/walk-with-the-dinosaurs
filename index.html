@@ -50,6 +50,7 @@ kbd{display:inline-block;min-width:28px;padding:2px 8px;border-radius:7px;backgr
 #touch #tThrow{right:18px;bottom:112px;width:88px;height:88px;background:var(--red)}
 #touch #tPet{right:116px;bottom:112px}#touch #tRide{right:116px;bottom:190px}
 #touch #tJump{right:28px;bottom:212px}#touch #tCall{right:28px;bottom:290px}#touch #tTrick{right:116px;bottom:268px}
+#touch #tBin{left:184px;top:96px;width:64px;height:44px;border-radius:12px}
 #touch #tName{left:100px;top:96px;width:76px;height:44px;border-radius:12px}
 #touch #tBook{left:16px;top:96px;width:76px;height:44px;border-radius:12px}
 #stick{position:absolute;width:110px;height:110px;margin:-55px;border-radius:50%;border:2px solid #fff8;background:#0003}
@@ -69,35 +70,60 @@ kbd{display:inline-block;min-width:28px;padding:2px 8px;border-radius:7px;backgr
 #q,#qm{font:600 16px Nunito,sans-serif;padding:10px 14px;border-radius:10px;border:2px solid #17352a55;background:#fff;color:#17352a;min-height:46px;flex:1 1 200px}
 #dl{max-height:46vh;overflow:auto;margin-top:10px;border-top:2px solid #17352a33}
 #dl .r{align-items:center;content-visibility:auto;contain-intrinsic-size:auto 58px;padding-right:8px}#dl .r button{margin:0;padding:10px 16px;min-height:44px;flex:none}
+#bino{position:absolute;inset:0;pointer-events:none}#bino svg{position:absolute;inset:0;width:100%;height:100%}
+#bino:not([hidden])~#bar,#bino:not([hidden])~#goal,#bino:not([hidden])~#cross,#bino:not([hidden])~#tip{display:none}
+#bcard{position:absolute;left:50%;top:72%;transform:translateX(-50%);background:#10382ae6;color:#fff;border-radius:12px;padding:9px 16px;font-weight:800;text-align:center;max-width:62vmin}#bcard i{display:block;height:5px;background:#fff3;border-radius:3px;margin-top:6px;overflow:hidden}#bcard em{display:block;height:100%;width:0;background:var(--sun)}
+.wl span{display:block;font-weight:800;line-height:1.25;margin-top:5px}.wl small{display:block;font-weight:600;opacity:.85}.wl .got{opacity:.65}#wlist{position:absolute;left:16px;top:96px;background:#10382ad9;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;max-width:230px}#wlist[hidden]{display:none}#wlist b{color:var(--sun)}#wlist small{font-size:12px}
+#bino:not([hidden])~#touch button:not(#tBin):not(#tBook){display:none}
+.istouch #wlist{top:215px;max-width:46vw;font-size:12px;padding:7px 10px}.istouch #wlist small{display:none}#wbook{columns:2;margin-top:14px}#wbook span{break-inside:avoid}
+#friends{background:var(--paper);color:#17352a;border-radius:16px;padding:14px 18px;margin:20px 0 0;max-width:780px}#friends h2{font:800 19px Nunito,sans-serif;margin:0 0 8px;color:#17352a}
+#foff,#fon{display:flex;flex-wrap:wrap;gap:10px;align-items:center}#foff[hidden],#fon[hidden]{display:none}#friends label{display:flex;align-items:center;gap:8px;font-weight:800}
+#friends input{font:800 17px Nunito,sans-serif;padding:9px 12px;width:150px;min-height:44px;border-radius:10px;border:2px solid #17352a55;background:#fff;color:#17352a;user-select:text;-webkit-user-select:text}#fin{width:112px!important;text-transform:uppercase}#fin::placeholder{color:#17352a77}
+#friends button{margin:0;padding:10px 18px;min-height:44px;border-radius:11px;font:800 16px Nunito,sans-serif;background:#17352a;color:#fff}#friends button:disabled{opacity:.5}#friends small{flex:1 1 100%;font-size:14px}
+#fcode{font-size:26px;letter-spacing:.12em;margin-left:6px;user-select:text;-webkit-user-select:text}#flist{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:800}#flist i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:7px;border:2px solid #17352a;vertical-align:-2px}
+#fmsg{font-size:15px!important;font-weight:800;margin:8px 0 0!important;color:#a3220f!important;text-shadow:none!important}#fmsg:empty{display:none}#p-friends #friends{padding:0;margin:0}
 @media(max-width:720px),(max-height:520px){#map{width:96px;height:96px}#bar button{width:58px;height:62px;font-size:13px}#bar button svg{width:26px;height:26px}#menu .keys{display:none}#tip{bottom:88px}}
 @media(max-height:520px){#menu h1{font-size:34px}#menu p{font-size:16px;margin-bottom:12px}#maps{gap:8px;margin-bottom:12px}#maps .mapb{min-height:48px;padding:6px 12px}#maps small{display:none}
 #touch #tThrow{bottom:20px}#touch #tPet{bottom:26px}#touch #tRide{right:194px;bottom:26px}#touch #tJump{bottom:122px}#touch #tTrick{right:106px;bottom:106px}#touch #tCall{right:184px;bottom:106px}#tip{bottom:92px}}
 .istouch #tip{bottom:auto;top:58%;width:52vw;left:32%}
+@media(max-width:720px){#menu{padding:20px 16px}#menu h1{font-size:34px;margin-top:0}#menu #blurb{font-size:16px;margin-bottom:12px}
+#maps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}#maps .mapb{max-width:none;min-height:52px;padding:8px 12px}#maps small{display:none}#menu #play{width:100%}#menu .row{gap:0}
+#friends{padding:14px;margin-top:14px}#foff label{flex:1 1 100%}#foff label{min-width:0;box-sizing:border-box}#foff label input{flex:1 1 0;width:0!important;min-width:0;box-sizing:border-box}#foff>span{display:none}#fhost,#fjoin{flex:1 1 100%}#fon button{flex:1 1 40%}
+#book{padding:10px}#book>div{padding:16px 16px 0}#book .tabs{gap:6px}#book .tabs button{padding:9px 13px;font-size:15px}#jx{position:sticky;bottom:12px;width:100%;box-shadow:0 0 0 12px var(--paper)}#p-watch button{margin:0 8px 8px 0}}
+@media(max-height:520px){#menu #blurb{display:none}#menu{padding-top:14px}#friends{padding:10px 14px;margin-top:12px}#friends small{font-size:13px}#jx{position:sticky;bottom:10px;box-shadow:0 0 0 10px var(--paper)}#book>div{padding-bottom:0}.istouch #wlist{top:148px;columns:2;max-width:300px}#jx{width:100%}#bcard{top:auto;bottom:16px}}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud" hidden>
+ <div id="bino" hidden><svg viewBox="0 0 200 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path fill="#050b08" fill-rule="evenodd" d="M-300-300h800v800h-800zM100 16.3A44 44 0 1 0 100 83.7A44 44 0 1 0 100 16.3z"/></svg><div id="bcard"><span id="bname" role="status"></span><i><em id="bbar"></em></i></div></div>
  <div id="cross"></div><div id="charge" hidden><i></i></div>
  <div id="goal"><b>Next up</b><span></span></div>
+ <div id="wlist" class="wl" hidden></div>
  <canvas id="map" width="264" height="264"></canvas>
  <div id="toast" role="status"></div>
  <div id="tip"><div id="who" hidden></div><div id="acts"></div></div>
  <div id="bar"></div>
  <div id="touch" hidden><div id="stick" hidden><i></i></div>
-  <button id="tThrow">Throw</button><button id="tPet">Pet</button><button id="tRide">Ride</button><button id="tJump">Jump</button><button id="tCall">Call</button><button id="tTrick">Trick</button><button id="tBook">Journal</button><button id="tName">Rename</button></div>
+  <button id="tThrow">Throw</button><button id="tPet">Pet</button><button id="tRide">Ride</button><button id="tJump">Jump</button><button id="tCall">Call</button><button id="tTrick">Trick</button><button id="tBook">Journal</button><button id="tName">Rename</button><button id="tBin">Look</button></div>
 </div>
 <div id="menu">
  <h1>Walk with the Dinosaurs</h1>
  <p id="blurb">Play fetch with raptors, scratch a T. rex on the nose, then climb on and go for a ride. Over 1,300 real dinosaurs live across six maps. Pick where to go.</p>
  <div id="maps"></div>
  <div class="row"><button id="play" disabled>Loading</button>
- <div class="keys"><span><kbd>WASD</kbd> move</span><span><kbd>Mouse</kbd> look</span><span><kbd>Click</kbd> hold to throw</span><span><kbd>E</kbd> hold to pet</span><span><kbd>F</kbd> ride</span><span><kbd>Q</kbd> whistle</span><span><kbd>R</kbd> trick or roar</span><span><kbd>Space</kbd> jump</span><span><kbd>Shift</kbd> run</span><span><kbd>1-4</kbd> item</span><span><kbd>N</kbd> rename a dino</span><span><kbd>J</kbd> journal</span><span><kbd>M</kbd> sound</span></div></div>
+ <div class="keys"><span><kbd>WASD</kbd> move</span><span><kbd>Mouse</kbd> look</span><span><kbd>Click</kbd> hold to throw</span><span><kbd>E</kbd> hold to pet</span><span><kbd>F</kbd> ride</span><span><kbd>Q</kbd> whistle</span><span><kbd>R</kbd> trick or roar</span><span><kbd>Space</kbd> jump</span><span><kbd>Shift</kbd> run</span><span><kbd>1-4</kbd> item</span><span><kbd>N</kbd> rename a dino</span><span><kbd>B</kbd> binoculars</span><span><kbd>J</kbd> journal</span><span><kbd>M</kbd> sound</span></div></div>
+ <div id="fslot"><section id="friends" aria-labelledby="fh"><h2 id="fh">Play with friends</h2>
+  <div id="foff"><label>Nickname <input id="fname" maxlength="14" autocomplete="off" spellcheck="false"></label><button id="fhost">Start a game</button><span>or</span><label>Code <input id="fin" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"></label><button id="fjoin">Join</button><small>Use a nickname, not your real name. Only share your code with people you know.</small></div>
+  <div id="fon" hidden><span>Game code <b id="fcode"></b></span><button id="fcopy">Copy invite link</button><button id="fleave">Leave game</button><div id="flist"></div></div>
+  <p id="fmsg" role="status"></p></section></div>
 </div>
-<div id="book" hidden><div><h2>Field journal</h2><div class="tabs"><button data-t="goals">Goals</button><button data-t="dex">All dinosaurs</button><button data-t="maps">Maps</button></div><div id="p-goals" class="cols"><div id="jt"></div><div id="jd"></div></div><div id="p-dex" hidden><div style="display:flex;gap:10px;flex-wrap:wrap"><input id="q" placeholder="Search dinosaurs" aria-label="Search dinosaurs" autocomplete="off"><select id="qm" aria-label="Filter by map"></select></div><div id="dc" style="margin-top:8px"></div><div id="dl"></div></div><div id="p-maps" class="mapset" hidden></div><p style="font-size:13px;margin:14px 0 0">T. rex model based on <a style="color:inherit" href="https://sketchfab.com/3d-models/tyrant-king-tyrannosaurus-6465a297fa784598adc49f6e0042d449">Tyrant King - Tyrannosaurus</a> by <a style="color:inherit" href="https://sketchfab.com/mschanz">Marcel Schanz</a>, <a style="color:inherit" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Truidon model based on <a style="color:inherit" href="https://sketchfab.com/3d-models/troodon-7bf1f2410928400daf87296d9632bfe7">Troodon</a> by <a style="color:inherit" href="https://sketchfab.com/TheCyanSpino">TheAquaticSpinosaurid</a>, <a style="color:inherit" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Both simplified and rigged for this game.</p><button id="jx">Back to the game</button></div></div>
+<div id="book" hidden><div><h2>Field journal</h2><div class="tabs"><button data-t="goals">Goals</button><button data-t="dex">All dinosaurs</button><button data-t="maps">Maps</button><button data-t="watch">Dino watch</button><button data-t="friends">Friends</button></div><div id="p-goals" class="cols"><div id="jt"></div><div id="jd"></div></div><div id="p-dex" hidden><div style="display:flex;gap:10px;flex-wrap:wrap"><input id="q" placeholder="Search dinosaurs" aria-label="Search dinosaurs" autocomplete="off"><select id="qm" aria-label="Filter by map"></select></div><div id="dc" style="margin-top:8px"></div><div id="dl"></div></div><div id="p-maps" class="mapset" hidden></div><div id="p-watch" hidden><p>Like bird watching, but with dinosaurs. Use your binoculars (<b>B</b>, or <b>Look</b> on a phone) and hold them steady on a wild dinosaur to identify it. Friends in your game share the same checklist.</p><button id="wgo">Start watching</button><button id="wstop" hidden>Stop</button><button id="wadd">Add friends</button><div id="wbook" class="wl"></div></div><div id="p-friends" hidden></div><p style="font-size:13px;margin:14px 0 0">T. rex model based on <a style="color:inherit" href="https://sketchfab.com/3d-models/tyrant-king-tyrannosaurus-6465a297fa784598adc49f6e0042d449">Tyrant King - Tyrannosaurus</a> by <a style="color:inherit" href="https://sketchfab.com/mschanz">Marcel Schanz</a>, <a style="color:inherit" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Truidon model based on <a style="color:inherit" href="https://sketchfab.com/3d-models/troodon-7bf1f2410928400daf87296d9632bfe7">Troodon</a> by <a style="color:inherit" href="https://sketchfab.com/TheCyanSpino">TheAquaticSpinosaurid</a>, <a style="color:inherit" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Both simplified and rigged for this game.</p><button id="jx">Back to the game</button></div></div>
 <div id="namer" role="dialog" aria-labelledby="nh" hidden><div><h2 id="nh">Name this dinosaur</h2><p>Species: <b id="nsp"></b>. Leave it empty to go back to the original name.</p><input id="nin" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Dinosaur name"><button id="nok">Save name</button><button id="nno">Cancel</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="species.js"></script>
 <script src="world.js"></script>
 <script src="dinos.js"></script>
 <script src="models.js"></script>
+<script src="net.js"></script>
+<script src="watch.js"></script>
 <script src="game.js"></script>
 </body></html>
