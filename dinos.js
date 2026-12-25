@@ -78,7 +78,7 @@ const dinos=[];
 class Dino{
  constructor(kind,name,cols,x,z,opt={}){
   const sp=this.sp=SPECIES[kind];Object.assign(this,{type:'dino',kind,name,baby:!!opt.baby,love:opt.love??(sp.big&&!opt.baby?8:20),state:'idle',t:rr(1,5),phase:rnd(),speed:0,want:0,low:0,lowT:0,hy:0,hp:0,jaw:0,jawT:0,blink:0,happy:0,hop:0,vy:0,flop:0,spin:0,air:0,alt:0,flap:0,breath:rr(0,9),home:{x,z}});
-  const sz=opt.scale||1;this.s=(sp.scale||1)*sz;this.big=opt.scale?!this.baby&&!!opt.big:!!sp.big;this.label=opt.label||sp.label;this.wild=!!opt.wild;this.key=opt.key||name;this.h=opt.h||0;this.fetch=!this.big||['rex','allo','carno'].includes(kind);this.r=sp.r*sz*(this.baby?.8:1);
+  const sz=opt.scale||1;this.s=(sp.scale||1)*sz;this.big=opt.scale?!this.baby&&!!opt.big:!!sp.big;this.label=opt.label||sp.label;this.wild=!!opt.wild;this.key=opt.key||name;this.h=opt.h||0;this.fetch=!this.big||['rex','allo','carno','cassidy'].includes(kind);this.r=sp.r*sz*(this.baby?.8:1);
   this.z0=sp.z[0]*sz;this.z1=sp.z[1]*sz;
   this.walk=this.baby?1.5:sp.walk*sz**.4;this.run=this.baby?6.5:Math.max(5,sp.run*sz**.35);this.stride=this.baby?.75:sp.stride*sz**.8;
   this.c={top:C(cols[0]),belly:C(cols[1]),mark:C(cols[2]),acc:C(cols[3])};this.hex=cols;

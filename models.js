@@ -8,19 +8,26 @@ SPECIES.truidon={...SPECIES.raptor,label:'Truidon',model:'truidon',hl:.36,hs:1,s
  rings:[[-1.6,.89,.012,.012],[-1.2,.87,.035,.035],[-.75,.845,.05,.055],[-.32,.84,.08,.09],[0,.8,.13,.17],[.28,.82,.155,.18],[.48,.85,.11,.15],[.62,.95,.07,.1],[.74,1.07,.06,.075],[.84,1.16,.06,.065]],
  legs:[-1,1].map(s=>({x:s*.125,y:.831,z:0,a:.314,b:.416,m:.238,r:.09,off:s<0?0:.5}))};
 BASELEN.truidon=2.8;
-// Cassidyodon: a made-up dinosaur. Four legs, saber teeth, sweeping horns, fins on the neck and tail with room to ride bareback between.
-const CASSIDY=[0x7a4fb5,0xffdcc4,0x1f9c98,0xff7452];
-HEADS.cassidy={up:[[-.3,0,.24,.27],[0,.07,.32,.34],[.22,.1,.3,.31],[.45,.04,.23,.23],[.75,0,.19,.17],[.97,-.03,.14,.11],[1.03,-.04,.03,.03]],jaw:[[0,-.02,.25,.11],[.45,-.02,.17,.085],[.82,0,.11,.06],[.88,0,.02,.02]],eye:[.27,.17,.22,.085],teeth:6};
-SPECIES.cassidy={...SPECIES.para,bareback:1,label:'Cassidyodon',head:'cassidy',hl:1,headP:.05,low:1.15,pitch:1.35,run:12.5,graze:1,stripe:1,
- rings:[[-4.1,1.75,.03,.03],[-2.9,1.85,.15,.18],[-1.8,1.95,.34,.42],[-.7,2.05,.6,.72],[.2,2.1,.68,.8],[1.05,2.15,.6,.72],[1.65,2.5,.36,.46],[2,2.9,.27,.33],[2.35,3.2,.24,.27]],legs:LEG4([.5,1.9,-.35,.28],[.46,1.75,1.1,.22])};
-BASELEN.cassidy=7.4;DEXBY.Cassidyodon.cols=CASSIDY;
-{const bh=Dino.prototype.buildHead,ex=Dino.prototype.extras;
- Dino.prototype.buildHead=function(hs){bh.call(this,hs);if(this.kind!='cassidy')return;const b=new Build(),bone=0xfff0d2,A=this.c.acc.getHex(),M=this.c.mark.getHex();
-  for(const s of[-1,1]){let p=[s*.2,.34,.08];[[.075,.3,.35],[.06,.28,.75],[.045,.26,1.15],[.028,.26,1.6]].forEach(([r,l,a],i)=>{const d=[s*.35,Math.cos(a),-Math.sin(a)],n=Math.hypot(...d),q=p.map((v,k)=>v+d[k]/n*l),m=new V3().fromArray(d).normalize(),e=new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0,1,0),m));b.add(cyl(i==3?.004:r*.75,r,l*1.08,7),bone,p.map((v,k)=>(v+q[k])/2),[e.x,e.y,e.z]);p=q});
-   b.add(cone(.04,.34,6),bone,[s*.13,-.2,.82],[Math.PI-.12,0,0]);for(let i=0;i<3;i++)b.add(cone(.07,.34-i*.05,4),i%2?M:A,[s*(.33+i*.01),.12-i*.13,-.12],[-1.1,0,-s*(1+i*.25)],[1,1,.4])}
-  this.head.add(mesh(b.geo(),extraMat))};
- Dino.prototype.extras=function(){ex.call(this);if(this.kind!='cassidy')return;const fin=(ri,h,c)=>{const b=new Build();b.add(cone(.24,h,4),c,[0,h*.42,-.08],[-.45,.78,0],[.35,1,1.25]);const m=mesh(b.geo(),extraMat);m.matrixAutoUpdate=false;this.pose.add(m);this.att.push({m,ri,up:.92})},A=this.c.acc.getHex(),M=this.c.mark.getHex();
-  for(let i=0;i<8;i++)fin(2+Math.round(i*1.45),.3+.45*Math.sin((i+1)/9*Math.PI),i%2?M:A);for(let i=0;i<5;i++)fin(22+i*2,.62-i*.07,i%2?M:A)}}
+// Cassidyodon: a made-up dinosaur. A sleek two-legged runner with a crest, feathered arms and a tail fan, ridden bareback.
+const CASSIDY=[0x3f8a63,0xf0e0b0,0x24453a,0xf5a834];
+HEADS.cassidy={...HEADS.raptor,up:[[-.3,-.02,.19,.19],[0,.06,.27,.28],[.25,.08,.24,.25],[.47,.02,.165,.165],[.78,-.01,.115,.11],[1.02,-.04,.065,.06],[1.06,-.04,.01,.01]],eye:[.215,.13,.23,.105]};
+SPECIES.cassidy={...SPECIES.raptor,label:'Cassidyodon',head:'cassidy',hl:.39,big:1,bareback:1,feathers:0,pitch:.7,run:9.5,saddle:[.18,.45],
+ rings:[[-1.75,1.08,.012,.012],[-1.25,.98,.035,.04],[-.75,.87,.065,.08],[-.35,.81,.12,.155],[0,.79,.165,.22],[.3,.81,.165,.215],[.52,.9,.115,.155],[.67,1.04,.08,.095],[.78,1.18,.07,.08],[.9,1.27,.066,.072]]};
+BASELEN.cassidy=2.95;DEXBY.Cassidyodon.cols=CASSIDY;
+{const bh=Dino.prototype.buildHead,ex=Dino.prototype.extras,bl=Dino.prototype.buildLegs,TEAL=0x27b3a4;
+ // one feather: a folded blade from base along dir, widest past the middle, with a coloured tip
+ const plume=(b,base,dir,side,len,w,col,tip)=>{const d=new V3(...dir).normalize(),s=new V3(...side).normalize(),u=new V3().crossVectors(d,s).normalize(),W=[.35,.85,1,.75,0],c=C(col),t=C(tip),at=(k,e)=>{const q=k/4,h=W[k]*w*e;return base.map((v,i)=>v+d.getComponent(i)*len*q+s.getComponent(i)*h+u.getComponent(i)*(Math.abs(h)*-.35+len*.1*q*q))};
+  for(let k=0;k<4;k++){const a=c.clone().lerp(t,k>1?.35+k*.2:0),z=a.clone().multiplyScalar(.8);b.quad(at(k,0),at(k+1,0),at(k+1,1),at(k,1),a).quad(at(k,-1),at(k+1,-1),at(k+1,0),at(k,0),z)}};
+ Dino.prototype.buildHead=function(hs){bh.call(this,hs);if(this.kind!='cassidy')return;const b=new Build(),[T,,M,A]=this.hex;
+  for(let i=0;i<9;i++){const k=i/8,x=(i%3-1)*.09;plume(b,[x,.31-k*.1,.2-k*.42],[x*1.5,1.05-k*.75,-1],[1,0,0],.62-Math.abs(k-.35)*.35,.065,i%2?M:T,i%2?A:TEAL)}
+  for(const s of[-1,1])for(let i=0;i<4;i++)plume(b,[s*.21,.1-i*.08,-.06],[s*.35,-.1-i*.1,-1],[0,1,0],.4,.06,T,M);this.head.add(mesh(b.geo(),extraMat))};
+ Dino.prototype.buildLegs=function(){bl.call(this);if(this.kind!='cassidy')return;const[T,,M]=this.hex;this.legs.forEach(l=>{const b=new Build(),s=Math.sign(l.x);for(let r=0;r<4;r++)for(let i=0;i<5;i++){const a=-2.2+i*.95,R=l.r*(1.2-r*.13);plume(b,[Math.sin(a)*R*s,-.02-r*.075,Math.cos(a)*R*1.3],[Math.sin(a)*.35*s,-1,Math.cos(a)*.3-.35],[Math.cos(a)*s,0,-Math.sin(a)],.17,.045,(r+i)%3?T:M,r==3?TEAL:M)}l.A.add(mesh(b.geo(),extraMat))})};
+ Dino.prototype.extras=function(){ex.call(this);if(this.kind!='cassidy')return;const[T,Y,M,A]=this.hex,R=this.sp.rings,n=R.length;
+  for(let ri=1;ri<this.N;ri++){const k=Math.min(ri/this.SUB|0,n-2),t=ri/this.SUB-k,rx=lerp(R[k][2],R[k+1][2],t),ry=lerp(R[k][3],R[k+1][3],t),b=new Build(),tail=ri<13,m=tail?5:9;
+   for(let i=0;i<m;i++){const a=lerp(-.35,Math.PI+.35,(i+(ri%2)*.5)/m),c=Math.cos(a),y=Math.sin(a);plume(b,[c*rx*.96,y*ry*.96,0],[c*.3,y*.22+.02,-1],[-y,c,0],tail?.17:.15+rx*.35,.03+rx*.17,(i+ri)%4?T:M,ri%5==0?TEAL:M)}
+   if(ri<11)for(const s of[-1,1])plume(b,[s*rx*.8,0,0],[s*(.5+ri*.035),.06,-1],[1,0,s*.6],.5-ri*.024,.052,ri%2?M:T,ri%2?A:TEAL);
+   const q=mesh(b.geo(),extraMat);q.matrixAutoUpdate=false;this.pose.add(q);this.att.push({m:q,ri,up:0})}
+  const l=this.sp.arms[3];this.arms.forEach((g,j)=>{const s=j?1:-1,b=new Build();for(let i=0;i<9;i++){const q=i/8;plume(b,[s*.035,-l*(.35+q*.7),l*(.05+q*.75)],[s*.3,-.5-q*.35,-1+q*.25],[0,1,-.55],.3+q*.2,.05,i%2?M:T,i%2?A:TEAL)}for(let i=0;i<6;i++)plume(b,[s*.05,-l*i*.13,.03],[s*.3,-.6,-1],[0,1,-.5],.2,.05,T,M);g.add(mesh(b.geo(),extraMat))})}}
 const MODELS={};
 {
  // joints are [height, forward]; open = how far the mouth hangs open in the original sculpt; q = points per metre in the file
