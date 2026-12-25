@@ -59,7 +59,7 @@ function release(p){ // p = 0..1 throw power
   if(near){feed(near);return}const m=mesh(fruitGeo);m.position.copy(from);scene.add(m);fruits.push({m,pos:m.position,vel:dir.multiplyScalar(6+p*14).add(new V3(0,3,0)),t:0});hiss(900,1,.18,.15);return}
  if(toy.state!='hand'){if(toy.state=='mouth'||dinos.some(d=>d.state=='chase'))return;toy.state='hand'}
  toy.kind=item;toy.state='air';toy.t=0;toy.caught=false;toy.pos.copy(from);toy.vel.copy(dir).multiplyScalar(8+p*(item=='disc'?15:19));toy.vel.y+=item=='disc'?1.6:3.2;hiss(800,1,.25,.22);
- let n=0;for(const d of dinos.slice().sort((a,b)=>a.distTo(player.pos.x,player.pos.z)-b.distTo(player.pos.x,player.pos.z)))if(d.fetch&&d!==ride&&d.state!='eat'&&d.alt<=0&&n<5&&d.distTo(player.pos.x,player.pos.z)<(d.wild?30:60)&&(!d.big||d.sp.playful||d.love>=RIDE_AT)){d.state='chase';d.wait=n*.13+rr(0,.15);d.t=30;d.lowT=0;d.flopT=0;n++;if(n<3)d.say(.7)}
+ let n=0;for(const d of dinos.slice().sort((a,b)=>a.distTo(player.pos.x,player.pos.z)-b.distTo(player.pos.x,player.pos.z)))if(d.fetch&&d!==ride&&d.state!='eat'&&d.alt<=0&&n<5&&d.distTo(player.pos.x,player.pos.z)<(d.wild?30:60)&&(!d.big||d.love>=RIDE_AT)){d.state='chase';d.wait=n*.13+rr(0,.15);d.t=30;d.lowT=0;d.flopT=0;n++;if(n<3)d.say(.7)}
  if(!n)toast('No fetchers nearby. Press Q to whistle');
 }
 const physics=(o,k,dt)=>{o.vel.y-=k.g*dt;o.vel.multiplyScalar(1-dt*.12);o.pos.addScaledVector(o.vel,dt);const p=o.pos,ox=p.x,oz=p.z;p.x=clamp(p.x,-BOUND,BOUND);p.z=clamp(p.z,-BOUND,BOUND);
@@ -92,10 +92,10 @@ function brain(d,dt){
  case'wander':if(d.goTo(d.target.x,d.target.z,dt,d.walk,1)||d.t<0){d.state='idle';d.t=rr(2,6)}break;
  case'graze':d.lowT=1;if(d.t<0){d.state='idle';d.lowT=0;d.t=2}break;
  case'come':d.lowT=0;if(dist<(ride?ride.r+2:0)+1.5){d.state='attend';d.t=d.follow>0?6:10;d.say(.6)}else{d.goTo(P.x,P.z,dt,dist>6?d.run:d.walk*1.6);if(d.t<0)d.state='idle'}break;
- case'attend':{const a=angDiff(Math.atan2(P.x-d.pos.x,P.z-d.pos.z),d.yaw);if(Math.abs(a)>.25)d.turn(a,dt);d.lowT=d.big&&!d.sp.playful&&dist<4?.8:0;if(d.follow>0&&dist>7){d.state='come';d.t=30}else if(d.t<0){d.state='idle';d.t=2;d.home={x:d.pos.x,z:d.pos.z}}break}
+ case'attend':{const a=angDiff(Math.atan2(P.x-d.pos.x,P.z-d.pos.z),d.yaw);if(Math.abs(a)>.25)d.turn(a,dt);d.lowT=d.big&&dist<4?.8:0;if(d.follow>0&&dist>7){d.state='come';d.t=30}else if(d.t<0){d.state='idle';d.t=2;d.home={x:d.pos.x,z:d.pos.z}}break}
  case'chase':if(d.wait>0){d.wait-=dt;break}if(toy.state!='air'||d.t<0){d.state=toy.state=='mouth'&&!d.big?'escort':'attend';d.t=5;break}
   {const dx=toy.pos.x-d.pos.x,dz=toy.pos.z-d.pos.z,q=Math.hypot(dx,dz),reach=d.big?d.z1+1:d.z1+.45,hy=toy.pos.y-d.pos.y;const lead=Math.min(q/d.run,.7);d.goTo(toy.pos.x+toy.vel.x*lead,toy.pos.z+toy.vel.z*lead,dt,d.run,reach*.75);d.lowT=q<reach*2&&hy<.5*d.s?1:0;
-   if(q<reach&&hy<(d.big?6:1.9)&&hy>.75&&!d.hop&&toy.t>.35&&(!d.big||d.sp.playful))d.vy=4.2,d.hop=.01;
+   if(q<reach&&hy<(d.big?6:1.9)&&hy>.75&&!d.hop&&toy.t>.35&&!d.big)d.vy=4.2,d.hop=.01;
    if(q<reach&&toy.t>.35&&(hy<(d.big?5:1.5)+d.hop)){if(hy>.7&&toy.vel.length()>4){toy.caught=true;S.catches++;toast(`${d.name} caught it in the air!`)}toy.state='mouth';toy.by=d;d.state='return';d.t=40;d.lowT=0;d.jawT=.28;d.say(.5);tone('sine',300,520,.1,.2*vol(d.pos))}}break;
  case'escort':d.goTo(toy.pos.x+Math.sin(d.phase),toy.pos.z+1,dt,d.run*.85,1.5);if(toy.state!='mouth'||d.t<0){d.state='attend';d.t=5}break;
  case'return':{const stop=(ride?ride.r+1.5:0)+1.2;if(toy.by!==d||toy.state!='mouth'){d.state='idle';break}d.jawT=.28;if(dist<stop||d.t<0){d.jawT=0;toy.state='hand';toy.by=null;d.state='attend';d.t=7;d.vy=4;d.hop=.01;d.say(1);d.emote(4);addLove(d,9);S.fetch++;dirty=true;if(!toy.caught||Math.random()<.4)toast(pick([`Good dino, ${d.name}!`,`${d.name} brought it back!`,`Nice fetch, ${d.name}!`]));jingle([660,880])}else d.goTo(P.x,P.z,dt,d.run*.8,.4)}break;
@@ -119,7 +119,7 @@ $('nok').onclick=()=>closeNamer(true);$('nno').onclick=()=>closeNamer(false);$('
 // ---------- riding ----------
 function toggleRide(){
  if(ride){const d=ride,a=d.yaw+Math.PI/2;ride=null;d.state='attend';d.t=6;d.jawT=0;player.pos.set(d.pos.x+Math.sin(a)*(d.r+1),0,d.pos.z+Math.cos(a)*(d.r+1));pushOut(player.pos,.4);player.pos.y=Math.max(camera.position.y-1.65,height(player.pos.x,player.pos.z));player.vy=0;d.home={x:d.pos.x,z:d.pos.z};return}
- const d=target&&target.type=='dino'?target:null;if(!d)return;if(!d.big)return toast(`${d.name} is too small to ride. Try a hug`);
+ const d=target&&target.type=='dino'?target:null;if(!d)return;if(!d.big)return toast(d.sp.playful?`${d.name} would rather play than be ridden. Try a pet or fetch`:`${d.name} is too small to ride. Try a hug`);
  if(d.love<RIDE_AT)return toast(`Pet or feed ${d.name} until you have 2 hearts`);
  ride=d;petting=null;d.state='ridden';d.lowT=0;d.flopT=0;d.spin=0;d.say(.8);S.rides[d.key]=1;dirty=true;toast(d.sp.wings?`Flying ${d.name}! Hold Space to go up`:`Riding ${d.name}!`)
 }
@@ -149,7 +149,7 @@ function interact(dt){ // E held
  if(['chase','return'].includes(o.state)||o.state=='trick'&&!o.auto||o.alt>0)return;if(o.auto){o.auto=false;o.spin=0}if(o.distTo(player.pos.x,player.pos.z)>3.2){petting=null;return}
  if(petting!==o){petting=o;o.petN=0;o.purrT=0}o.state='pet';o.happy=1;{o.headPos(T1);const dx=T1.x-camera.position.x,dy=T1.y-camera.position.y,dz=T1.z-camera.position.z,k=Math.min(1,dt*2);player.yaw+=angDiff(Math.atan2(-dx,-dz),player.yaw)*k;player.pitch=lerp(player.pitch,clamp(Math.atan2(dy,Math.hypot(dx,dz)),-1.1,.6),k)}o.petN+=dt;o.purrT-=dt;if(o.purrT<0){o.purrT=.55;purr(o);fx('heart',o.big&&o.headPos(T2).distanceTo(camera.position)>5?T2.set(0,-.2,-1.6).applyMatrix4(camera.matrixWorld):o.headPos(T2))}
  addLove(o,dt*9);if(o.petN>.6&&!S.pets[o.key]){S.pets[o.key]=1;dirty=true}
- if((!o.big||o.sp.playful)&&o.petN>1.8&&o.love>=55&&!o.flopT){o.flopT=1;o.say(.7);toast(`${o.name} wants a belly rub!`);S.belly++}
+ if(!o.big&&o.petN>1.8&&o.love>=55&&!o.flopT){o.flopT=1;o.say(.7);toast(`${o.name} wants a belly rub!`);S.belly++}
 }
 function hatch(o,quiet){S.eggs[MAP+o.name]=1;dirty=true;o.mesh.visible=false;const sp=SPECIES[o.kind],sc=1.5/BASELEN[o.kind]/(sp.scale||1),d=new Dino(o.kind,o.name,babyCols(o.kind),quiet?CAMP.x+rr(-12,12):o.pos.x,quiet?CAMP.z+rr(-4,16):o.pos.z+.9,{baby:true,scale:sc,label:'Baby '+LABEL[o.kind],love:45});dub(d);d.follow=quiet?0:120;
  if(!quiet){d.state='attend';d.t=20;d.emote(8);d.say(1);d.vy=4;d.hop=.01;fx('leaf',o.pos,14);jingle([523,659,784,1046,1318]);toast(`Meet ${d.name}! Your baby loves fetch too`)}}
@@ -157,7 +157,7 @@ const LABEL={trike:'Triceratops',brachio:'Brachiosaurus',rex:'T. rex',para:'Para
 function whistle(){if(call>0)return;call=1.2;tone('sine',1100,1900,.18,.2);tone('sine',1900,1300,.28,.2,{at:.2});let n=0;for(const d of dinos){if(d===ride||['chase','return','eat'].includes(d.state))continue;const q=d.distTo(player.pos.x,player.pos.z);if(!d.wild||(q<60&&d.love>=30)){d.state='come';d.t=60;d.follow=d.big?0:60;d.flopT=0;d.lowT=0;n++}}toast(n?`${n} dino${n>1?'s are':' is'} coming`:'Nobody heard you')}
 function trick(){
  if(ride){if(ride.roarT>0)return;ride.roarT=1.5;voice(ride.sp.voice,ride.sp.pitch,ride.pos,1.5);if(ride.sp.voice=='roar')shake=1;for(const b of birds)b.o+=.6;return}
- let n=0;for(const d of dinos)if((!d.big||d.sp.playful)&&d.love>=20&&d.distTo(player.pos.x,player.pos.z)<10&&['idle','attend','come','wander','graze'].includes(d.state)){d.state='trick';d.auto=false;d.trick=Math.random()*3|0;d.t=d.trick==2?2.2:1.6;d.spin=0;d.lowT=0;if(d.trick==2)d.flopT=1;d.say(.7);n++}toast(n?pick(['Ta-da!','What a trick!','Look at them go!']):'Get closer to a small dino to ask for a trick')}
+ let n=0;for(const d of dinos)if(!d.big&&d.love>=20&&d.distTo(player.pos.x,player.pos.z)<10&&['idle','attend','come','wander','graze'].includes(d.state)){d.state='trick';d.auto=false;d.trick=Math.random()*3|0;d.t=d.trick==2?2.2:1.6;d.spin=0;d.lowT=0;if(d.trick==2)d.flopT=1;d.say(.7);n++}toast(n?pick(['Ta-da!','What a trick!','Look at them go!']):'Get closer to a small dino to ask for a trick')}
 
 // ---------- wild dinosaurs stream in around you ----------
 let wildT=1;const here=(d,m=MAP)=>d.all||d.map==m,roster=DEX.filter(d=>here(d)),locals=roster.filter(d=>d.all);

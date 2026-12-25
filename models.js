@@ -8,10 +8,10 @@ SPECIES.truidon={...SPECIES.raptor,label:'Truidon',model:'truidon',hl:.36,hs:1,s
  rings:[[-1.6,.89,.012,.012],[-1.2,.87,.035,.035],[-.75,.845,.05,.055],[-.32,.84,.08,.09],[0,.8,.13,.17],[.28,.82,.155,.18],[.48,.85,.11,.15],[.62,.95,.07,.1],[.74,1.07,.06,.075],[.84,1.16,.06,.065]],
  legs:[-1,1].map(s=>({x:s*.125,y:.831,z:0,a:.314,b:.416,m:.238,r:.09,off:s<0?0:.5}))};
 BASELEN.truidon=2.8;
-// Cassidyodon: a made-up dinosaur. A sleek two-legged runner with a crest, feathered arms and a tail fan, ridden bareback.
+// Cassidyodon: a made-up dinosaur. A sleek two-legged runner with a crest, feathered arms and a tail fan that is for playing with, not riding.
 const CASSIDY=[0x4cab78,0xfff0c4,0x2a6a58,0xffb03a];
 HEADS.cassidy={...HEADS.raptor,up:[[-.32,0,.2,.2],[-.05,.08,.32,.33],[.2,.1,.31,.31],[.42,.03,.24,.21],[.62,-.01,.185,.15],[.78,-.03,.12,.095],[.83,-.03,.02,.02]],jaw:[[0,0,.23,.09],[.35,0,.19,.075],[.64,.03,.115,.05],[.69,.04,.02,.02]],eye:[.255,.13,.25,.165],teeth:0};
-SPECIES.cassidy={...SPECIES.raptor,label:'Cassidyodon',head:'cassidy',hl:.47,playful:1,big:1,bareback:1,feathers:0,pitch:1.2,run:9.5,saddle:[.18,.45],
+SPECIES.cassidy={...SPECIES.raptor,label:'Cassidyodon',head:'cassidy',hl:.47,playful:1,feathers:0,pitch:1.2,run:9.5,
  rings:[[-1.75,1.08,.012,.012],[-1.25,.98,.035,.04],[-.75,.87,.065,.08],[-.35,.81,.12,.155],[0,.79,.165,.22],[.3,.81,.165,.215],[.52,.9,.115,.155],[.67,1.04,.08,.095],[.78,1.18,.07,.08],[.9,1.27,.066,.072]]};
 BASELEN.cassidy=2.95;DEXBY.Cassidyodon.cols=CASSIDY;DEXBY.Cassidyodon.all=true; // lives on every map
 {const bh=Dino.prototype.buildHead,ex=Dino.prototype.extras,bl=Dino.prototype.buildLegs,TEAL=0x27b3a4;

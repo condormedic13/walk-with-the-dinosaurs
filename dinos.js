@@ -78,7 +78,7 @@ const dinos=[];
 class Dino{
  constructor(kind,name,cols,x,z,opt={}){
   const sp=this.sp=SPECIES[kind];Object.assign(this,{type:'dino',kind,name,baby:!!opt.baby,love:opt.love??(sp.big&&!opt.baby?8:20),state:'idle',t:rr(1,5),phase:rnd(),speed:0,want:0,low:0,lowT:0,hy:0,hp:0,jaw:0,jawT:0,blink:0,happy:0,hop:0,vy:0,flop:0,spin:0,air:0,alt:0,flap:0,breath:rr(0,9),home:{x,z}});
-  const sz=opt.scale||1;this.s=(sp.scale||1)*sz;this.big=opt.scale?!this.baby&&!!opt.big:!!sp.big;this.label=opt.label||sp.label;this.wild=!!opt.wild;this.key=opt.key||name;this.h=opt.h||0;this.fetch=!this.big||['rex','allo','carno','cassidy'].includes(kind);this.r=sp.r*sz*(this.baby?.8:1);
+  const sz=opt.scale||1;this.s=(sp.scale||1)*sz;this.big=opt.scale?!this.baby&&!!opt.big:!!sp.big;this.label=opt.label||sp.label;this.wild=!!opt.wild;this.key=opt.key||name;this.h=opt.h||0;this.fetch=!this.big||['rex','allo','carno'].includes(kind);this.r=sp.r*sz*(this.baby?.8:1);
   this.z0=sp.z[0]*sz;this.z1=sp.z[1]*sz;
   this.walk=this.baby?1.5:sp.walk*sz**.4;this.run=this.baby?6.5:Math.max(5,sp.run*sz**.35);this.stride=this.baby?.75:sp.stride*sz**.8;
   this.c={top:C(cols[0]),belly:C(cols[1]),mark:C(cols[2]),acc:C(cols[3])};this.hex=cols;
@@ -220,7 +220,7 @@ class Dino{
   if(this.arms)this.arms.forEach((a,i)=>{a.rotation.x=Math.sin(T*2+i)*.12+(this.wag*Math.sin(T*14+i*3)*.4)-run*.3;a.rotation.z=(i?1:-1)*(.12+run*.25*(sp.feathers||0))});
   if(this.wings)for(const g of this.wings){const A=this.air,f=Math.sin(this.flap)*(.55*this.flapA||0);g.rotation.set(0,g.s*lerp(1.25,0,A),g.s*lerp(-.35,f+.08,A));g.o.rotation.set(0,g.s*lerp(-2.5,0,A),g.s*lerp(0,Math.sin(this.flap-.9)*.5*(this.flapA||0),A));g.scale.setScalar(lerp(.62,1,A))}
   this.root.position.copy(this.pos);this.root.rotation.y=this.yaw;
-  if(this.saddle)this.saddle.visible=!sp.bareback&&this.love>=RIDE_AT;
+  if(this.saddle)this.saddle.visible=this.love>=RIDE_AT;
  }
 }
 const RIDE_AT=40,bone2=0xe9dcc0,extraMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
@@ -233,7 +233,7 @@ function spawnAll(){
  at('raptor','Mango',[0xe07b24,0xffe6bd,0x7d2f12,0x1fa6a0],5,2);
  at('ptero','Zephyr',[0x6a4b86,0xf3dfc0,0x3f2a66,0xe8823a],-4,30);
  at('truidon','Tru',[0x6e7276,0xd9d6cf,0x2e3134,0x4fb0a5],1.5,3.5);
- new Dino('cassidy','Cass',CASSIDY,X+12,20,{scale:4.5/BASELEN.cassidy,big:true});
+ new Dino('cassidy','Cass',CASSIDY,X+12,20,{scale:4.5/BASELEN.cassidy});
  if(MAP!='amazon')return;
  at('raptor','Kiwi',[0x4f8f3a,0xeef0c4,0x24502a,0xe2371d],-5,0);
  at('raptor','Ziggy',[0x3b6fae,0xe4eef0,0x1c2f5c,0xffc62e],8,9);
