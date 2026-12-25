@@ -220,7 +220,7 @@ class Dino{
   if(this.arms)this.arms.forEach((a,i)=>{a.rotation.x=Math.sin(T*2+i)*.12+(this.wag*Math.sin(T*14+i*3)*.4)-run*.3;a.rotation.z=(i?1:-1)*(.12+run*.25*(sp.feathers||0))});
   if(this.wings)for(const g of this.wings){const A=this.air,f=Math.sin(this.flap)*(.55*this.flapA||0);g.rotation.set(0,g.s*lerp(1.25,0,A),g.s*lerp(-.35,f+.08,A));g.o.rotation.set(0,g.s*lerp(-2.5,0,A),g.s*lerp(0,Math.sin(this.flap-.9)*.5*(this.flapA||0),A));g.scale.setScalar(lerp(.62,1,A))}
   this.root.position.copy(this.pos);this.root.rotation.y=this.yaw;
-  if(this.saddle)this.saddle.visible=this.love>=RIDE_AT;
+  if(this.saddle)this.saddle.visible=!sp.bareback&&this.love>=RIDE_AT;
  }
 }
 const RIDE_AT=40,bone2=0xe9dcc0,extraMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
@@ -233,7 +233,7 @@ function spawnAll(){
  at('raptor','Mango',[0xe07b24,0xffe6bd,0x7d2f12,0x1fa6a0],5,2);
  at('ptero','Zephyr',[0x6a4b86,0xf3dfc0,0x3f2a66,0xe8823a],-4,30);
  at('truidon','Tru',[0x6e7276,0xd9d6cf,0x2e3134,0x4fb0a5],1.5,3.5);
- at('cassidy','Cass',CASSIDY,12,20);
+ new Dino('cassidy','Cass',CASSIDY,X+12,20,{scale:4.5/BASELEN.cassidy,big:true});
  if(MAP!='amazon')return;
  at('raptor','Kiwi',[0x4f8f3a,0xeef0c4,0x24502a,0xe2371d],-5,0);
  at('raptor','Ziggy',[0x3b6fae,0xe4eef0,0x1c2f5c,0xffc62e],8,9);

@@ -8,10 +8,10 @@ SPECIES.truidon={...SPECIES.raptor,label:'Truidon',model:'truidon',hl:.36,hs:1,s
  rings:[[-1.6,.89,.012,.012],[-1.2,.87,.035,.035],[-.75,.845,.05,.055],[-.32,.84,.08,.09],[0,.8,.13,.17],[.28,.82,.155,.18],[.48,.85,.11,.15],[.62,.95,.07,.1],[.74,1.07,.06,.075],[.84,1.16,.06,.065]],
  legs:[-1,1].map(s=>({x:s*.125,y:.831,z:0,a:.314,b:.416,m:.238,r:.09,off:s<0?0:.5}))};
 BASELEN.truidon=2.8;
-// Cassidyodon: a made-up dinosaur. Four legs, saber teeth, sweeping horns, fins on the neck and tail with room for a saddle between.
+// Cassidyodon: a made-up dinosaur. Four legs, saber teeth, sweeping horns, fins on the neck and tail with room to ride bareback between.
 const CASSIDY=[0x7a4fb5,0xffdcc4,0x1f9c98,0xff7452];
 HEADS.cassidy={up:[[-.3,0,.24,.27],[0,.07,.32,.34],[.22,.1,.3,.31],[.45,.04,.23,.23],[.75,0,.19,.17],[.97,-.03,.14,.11],[1.03,-.04,.03,.03]],jaw:[[0,-.02,.25,.11],[.45,-.02,.17,.085],[.82,0,.11,.06],[.88,0,.02,.02]],eye:[.27,.17,.22,.085],teeth:6};
-SPECIES.cassidy={...SPECIES.para,label:'Cassidyodon',head:'cassidy',hl:1,headP:.05,low:1.15,pitch:1.35,run:12.5,graze:1,stripe:1,
+SPECIES.cassidy={...SPECIES.para,bareback:1,label:'Cassidyodon',head:'cassidy',hl:1,headP:.05,low:1.15,pitch:1.35,run:12.5,graze:1,stripe:1,
  rings:[[-4.1,1.75,.03,.03],[-2.9,1.85,.15,.18],[-1.8,1.95,.34,.42],[-.7,2.05,.6,.72],[.2,2.1,.68,.8],[1.05,2.15,.6,.72],[1.65,2.5,.36,.46],[2,2.9,.27,.33],[2.35,3.2,.24,.27]],legs:LEG4([.5,1.9,-.35,.28],[.46,1.75,1.1,.22])};
 BASELEN.cassidy=7.4;DEXBY.Cassidyodon.cols=CASSIDY;
 {const bh=Dino.prototype.buildHead,ex=Dino.prototype.extras;
