@@ -19,14 +19,17 @@ function makeExplorer(p){
  b.add(cyl(.2,.17,.52,9),col,[0,1.1,0],[0,0,0],[1.15,1,.75]);b.add(cyl(.18,.2,.14,9),0x6b5230,[0,.84,0],[0,0,0],[1.1,1,.8]);b.add(cyl(.07,.07,.1,7),sk,[0,1.4,0]);b.add(ico(.17,2),sk,[0,1.57,0],[0,0,0],[.95,1.08,1]);
  for(const s of[-1,1]){b.add(ico(.026,1),0x1b120c,[s*.065,1.6,-.155]);b.add(ico(.035,1),0xf09a86,[s*.1,1.535,-.13],[0,0,0],[1,.7,.5])}b.add(ico(.03,1),sk,[0,1.56,-.175]);
  b.add(cyl(.3,.31,.03,14),0xc9ab6b,[0,1.67,0]);b.add(cyl(.15,.18,.15,12),0xc9ab6b,[0,1.75,0]);b.add(cyl(.181,.184,.045,12),col,[0,1.7,0]);b.add(ico(.18,1),0x7a5a34,[0,1.14,.2],[0,0,0],[.95,1.2,.6]);body.add(mesh(b.geo()));
- const limb=(x,y,len,r,c1,c2,foot)=>{const l=new THREE.Group(),q=new Build();q.add(cyl(r,r*.85,len,7),c1,[0,-len/2,0]);foot?q.add(ico(.095,1),c2,[0,-len-.02,-.05],[0,0,0],[.85,.6,1.5]):q.add(ico(.055,1),c2,[0,-len-.02,0]);l.add(mesh(q.geo()));l.position.set(x,y,0);body.add(l);return l};
+ const limb=(x,y,len,r,c1,c2,foot)=>{const l=new THREE.Group(),q=new Build();q.add(cyl(r,r*.85,len,7),c1,[0,-len/2,0]);foot?q.add(ico(.095,1),c2,[0,-len-.02,-.05],[0,0,0],[.85,.6,1.5]):0;l.add(mesh(q.geo()));if(!foot){const h=new Build();h.add(ico(.055,1),c2,[0,-len-.02,0]);l.add(l.hand=mesh(h.geo()))}l.position.set(x,y,0);body.add(l);return l};
  p.legs=[-1,1].map(s=>limb(s*.1,.8,.72,.085,0x8f7544,0x4a3320,1));p.arms=[-1,1].map(s=>limb(s*.26,1.3,.5,.055,col,sk,0));g.add(body);p.body=body;
  const c=document.createElement('canvas');c.width=512;c.height=96;const x=c.getContext('2d');x.font='800 52px Nunito,sans-serif';const w=Math.min(500,x.measureText(p.name).width+48);x.fillStyle='rgba(16,42,32,.82)';x.beginPath();x.roundRect(256-w/2,6,w,84,26);x.fill();x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(p.name,256,50,460);
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;p.tag=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthWrite:false,transparent:true}));p.tag.scale.set(1.9,.356,1);p.tag.position.y=2.2;g.add(p.tag);
  p.toys={};for(const k in TOYS){const m=new THREE.Mesh(TOYS[k].m.geometry,TOYS[k].m.material);m.castShadow=true;m.visible=false;scene.add(m);p.toys[k]=m}p.fr=[0,1,2].map(()=>{const m=mesh(fruitGeo);m.visible=false;scene.add(m);return m});
  g.visible=false;scene.add(g);p.g=g;p.pos=new V3();p.yaw=0;p.walk=0;p.sp=0;p.toyPos=new V3()}
+// same glove as your own hand, one on each arm, once the model has loaded
+function dressHands(p){if(p.gloves||!MODELS.hand)return;p.gloves=p.arms.map((l,i)=>{const h=new THREE.Group(),g=makeGlove(.07);h.position.y=-.557;h.rotation.x=-Math.PI/2;h.scale.x=i?1:-1;h.add(g);l.add(h);l.hand.visible=false;g.rotation.z=Math.PI*1.5;g.children[0].castShadow=true;return g});
+ p.snack=mesh(fruitGeo);p.snack.scale.setScalar(.42);p.snack.visible=false;scene.add(p.snack)}
 function addPlayer(id,name){if(NET.players.has(id)||id===NET.id)return NET.players.get(id);const p={id,name:netClean(name,14)||'Explorer',seen:false,s:null};makeExplorer(p);NET.players.set(id,p);friendsUI();return p}
-function dropPlayer(id){const p=NET.players.get(id);if(!p)return;scene.remove(p.g);p.tag.material.map.dispose();p.g.traverse(o=>{if(o.isMesh)o.geometry.dispose()});for(const k in p.toys)scene.remove(p.toys[k]);for(const m of p.fr)scene.remove(m);NET.players.delete(id);friendsUI();return p}
+function dropPlayer(id){const p=NET.players.get(id);if(!p)return;scene.remove(p.g);p.tag.material.map.dispose();p.g.traverse(o=>{if(o.isMesh&&!o.shared)o.geometry.dispose()});if(p.gloves){for(const g of p.gloves){g.skeleton.dispose();g.children[0].material.dispose()}scene.remove(p.snack)}for(const k in p.toys)scene.remove(p.toys[k]);for(const m of p.fr)scene.remove(m);NET.players.delete(id);friendsUI();return p}
 function movePlayer(p,dt){
  const s=p.s;if(!s)return;const k=1-Math.exp(-dt*11),far=Math.hypot(s.x-p.pos.x,s.z-p.pos.z)>9||!p.seen,ox=p.pos.x,oz=p.pos.z;p.seen=true;
  if(far)p.pos.set(s.x,s.y,s.z);else{p.pos.x=lerp(p.pos.x,s.x,k);p.pos.y=lerp(p.pos.y,s.y,k);p.pos.z=lerp(p.pos.z,s.z,k)}p.yaw+=angDiff(s.yaw,p.yaw)*k;
@@ -34,10 +37,11 @@ function movePlayer(p,dt){
  const d=s.ride?byNid(s.ride):null,sit=!!(d&&d.saddle);p.g.visible=true;
  if(sit){const f=d.frames[d.saddleRing];d.root.updateMatrixWorld(true);T1.copy(f.p).addScaledVector(f.u,f.ry);d.pose.localToWorld(T1);p.g.position.set(T1.x,T1.y-.72,T1.z);p.g.rotation.y=d.yaw+Math.PI;p.pos.copy(d.pos)}else{p.g.position.copy(p.pos);p.g.rotation.y=p.yaw}
  const A=sit?0:Math.min(1,p.sp/4)*.75,w=Math.sin(p.walk)*A;p.legs.forEach((l,i)=>{l.rotation.x=sit?1.15:(i?-w:w);l.rotation.z=sit?(i?.75:-.75):0});
- p.arms[0].rotation.x=sit?.8:-w;p.arms[1].rotation.x=s.pet?1.35+Math.sin(time*7)*.25:s.wind?-2.4:s.toy[0]=='hand'?.75+w*.4:w;p.body.position.y=sit?0:Math.abs(Math.sin(p.walk))*A*.05;p.tag.scale.setScalar(1);{const q=clamp(p.g.position.distanceTo(camera.position)/9,1,5);p.tag.scale.set(1.9*q,.356*q,1);p.tag.position.y=2.05+.18*q}
- for(const q in p.toys)p.toys[q].visible=false;const[st,kind,tx,ty,tz,by]=s.toy,m=p.toys[kind];
- if(m){const o=st=='mouth'&&byNid(by);if(o){o.head.localToWorld(T1.set(0,-.17,.78));p.toyPos.copy(T1);m.quaternion.copy(o.root.quaternion)}else if(st=='hand'){p.g.updateMatrixWorld(true);p.arms[1].localToWorld(p.toyPos.set(0,-.6,-.03))}else{T1.set(tx,ty,tz);p.toyPos.distanceTo(T1)>14?p.toyPos.copy(T1):p.toyPos.lerp(T1,1-Math.exp(-dt*16));m.rotation.y+=dt*9;if(kind!='disc')m.rotation.x+=dt*7}
-  m.visible=st!='hand'||s.item!='fruit';m.position.copy(p.toyPos)}
+ p.arms[0].rotation.x=sit?.8:-w;p.arms[1].rotation.x=s.pet?1.35+Math.sin(time*7)*.25:s.wind?-2.4:s.toy[0]=='hand'?1.05+w*.3:w;p.body.position.y=sit?0:Math.abs(Math.sin(p.walk))*A*.05;p.tag.scale.setScalar(1);{const q=clamp(p.g.position.distanceTo(camera.position)/9,1,5);p.tag.scale.set(1.9*q,.356*q,1);p.tag.position.y=2.05+.18*q}
+ for(const q in p.toys)p.toys[q].visible=false;dressHands(p);const G=p.gloves?.[1],held=s.toy[0]=='hand'&&!s.pet;if(G){moveGlove(G,dt,held&&s.item!='fruit'&&s.toy[1],s.pet?0:s.item=='fruit'?Math.PI:Math.PI*1.5);p.snack.visible=s.item=='fruit'&&!s.pet}const[st,kind,tx,ty,tz,by]=s.toy,m=p.toys[kind];
+ if(G&&p.snack.visible){p.g.updateMatrixWorld(true);p.snack.position.set(.3,-.72,-1.6).add(T1.set(...GLOVE_AT)).multiplyScalar(G.k).applyMatrix4(G.matrixWorld)}
+ if(m){m.scale.setScalar(1);const o=st=='mouth'&&byNid(by);if(o){o.head.localToWorld(T1.set(0,-.17,.78));p.toyPos.copy(T1);m.quaternion.copy(o.root.quaternion)}else if(st=='hand'){p.g.updateMatrixWorld(true);p.arms[1].localToWorld(p.toyPos.set(0,-.6,-.03));if(G){gripToy(m,G,kind);m.scale.setScalar(.42*G.k/GLOVE_K);p.toyPos.copy(m.position)}}else{T1.set(tx,ty,tz);p.toyPos.distanceTo(T1)>14?p.toyPos.copy(T1):p.toyPos.lerp(T1,1-Math.exp(-dt*16));m.rotation.y+=dt*9;if(kind!='disc')m.rotation.x+=dt*7}
+  m.visible=st!='hand'||s.item!='fruit'&&!(G&&s.pet);m.position.copy(p.toyPos)}
  p.fr.forEach((q,i)=>{const f=s.fr[i];q.visible=!!f;if(f)q.position.lerp(T1.set(...f),q.position.distanceTo(T1)>14?1:k)})}
 
 // ---------- dinosaurs moved by a friend ----------
