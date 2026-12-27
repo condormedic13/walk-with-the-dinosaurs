@@ -266,9 +266,9 @@ function lock(){if(touch||dragLook)return;try{const p=cv.requestPointerLock();if
 let everLocked=false;function noLock(){if(!everLocked&&!dragLook){dragLook=true;toast('Drag to look. Hold G to throw')}}
 document.addEventListener('pointerlockerror',noLock);
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===cv;if(locked)everLocked=true;else if(started&&$('book').hidden&&!paused&&!dragLook)pause()});
-function pause(){paused=true;for(const k in keys)keys[k]=0;charge=-1;$('menu').hidden=false;$('hud').hidden=true;$('play').textContent='Keep playing';save()}
+function pause(){paused=true;$('howto').hidden=GUIDE.on;for(const k in keys)keys[k]=0;charge=-1;$('menu').hidden=false;$('hud').hidden=true;$('play').textContent='Keep playing';save()}
 function resume(){paused=false;$('menu').hidden=true;$('hud').hidden=false;$('play').blur();document.activeElement?.blur?.();audioOn();lock()}
-$('play').onclick=()=>{const first=!started;started=true;resume();if(first){player.yaw=0;toast(BIOMES[MAP].name);if(touch){$('touch').hidden=false;document.body.classList.add('istouch')}let v=null;try{v=sessionStorage.getItem('walkdino.visit');sessionStorage.removeItem('walkdino.visit')}catch(e){}if(v&&DEXBY[v])setTimeout(()=>visit(DEXBY[v]),1200)}};
+$('play').onclick=()=>{const first=!started;started=true;resume();if(first){player.yaw=0;toast(BIOMES[MAP].name);if(touch){$('touch').hidden=false;document.body.classList.add('istouch')}let v=null;try{v=sessionStorage.getItem('walkdino.visit');sessionStorage.removeItem('walkdino.visit')}catch(e){}if(v&&DEXBY[v])setTimeout(()=>visit(DEXBY[v]),1200);guideOpen()}};
 let drag=null;
 cv.addEventListener('mousedown',e=>{if(paused||touch)return;if(dragLook){if(e.button==2)charge=0;else drag=1;return}if(!locked)return lock();if(e.button==0&&!BIN.on)charge=0});
 addEventListener('mouseup',()=>{drag=null;if(charge>=0&&!keys.KeyG){release(Math.min(charge,1));charge=-1}});
@@ -318,7 +318,7 @@ function tick(dt){
  if(!paused||NET.on&&started)updateWild(dt);
  if(!paused||!started||NET.on)for(const d of dinos.slice()){const q=d.distTo(player.pos.x,player.pos.z);d.far=q>70;d.root.visible=q<190;d.acc=(d.acc||0)+dt;if(d.far&&(frames+dinos.indexOf(d))%4)continue;const t=Math.min(d.acc,.12);d.acc=0;if(d.ro)netStep(d,t);else{if(d!==ride)brain(d,t);d.step(t)}if(q<190)d.animate(t)}
  for(const b of bushes)if(b.ripe<1){b.ripe+=dt/40;if(b.ripe>=1)b.fruit.visible=true}
- if(started){hand.visible=true;updateCamera(dt);watchTick(dt);if(!paused||NET.on)updateToys(dt);hud(dt)}else menuCam();
+ if(started){hand.visible=true;updateCamera(dt);watchTick(dt);if(!paused||NET.on)updateToys(dt);hud(dt);guideTick(dt)}else menuCam();
  updateFx(dt);updateCritters(time,camera.position);updateSetPieces(dt,time,camera.position);updateSky(paused&&started?0:dt,camera.position);
  if(AC){birdT-=dt;if(birdT<0){birdT=rr(1.5,6);if(MAP!='snow'&&nightAmt<.6){const f=rr(1600,3400),n=2+Math.random()*4|0;for(let i=0;i<n;i++)tone('sine',f,f*rr(.8,1.35),.1,.035,{at:i*.13})}}audioOn.river.gain.value=.16*(1-ss(0,26,Math.max(0,riverD(camera.position.x,camera.position.z))))+.35*(1-ss(10,80,Math.hypot(camera.position.x-riverX(FALLZ),camera.position.z-FALLZ)))}
  netTick(dt);
@@ -329,5 +329,5 @@ function loop(now){
  if(raw<.25){slow=lerp(slow,raw,.03);if(frames>150&&frames%90==0){if(slow>.03&&pixelRatio>.65){pixelRatio-=.2;renderer.setPixelRatio(pixelRatio);resize()}else if(slow>.036&&sun.shadow.mapSize.x>1024){sun.shadow.mapSize.set(1024,1024);sun.shadow.map?.dispose();sun.shadow.map=null}}}
  renderer.render(scene,camera);
 }
-wearGlove();netInit();$('play').disabled=false;$('play').textContent='Play';requestAnimationFrame(loop);
+wearGlove();guideInit();netInit();$('play').disabled=false;$('play').textContent='Play';requestAnimationFrame(loop);
 addEventListener('pagehide',save);
