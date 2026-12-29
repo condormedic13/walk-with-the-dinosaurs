@@ -63,7 +63,7 @@ const MODELS={};
   this.pose.traverse(o=>{if(o.isMesh)o.visible=false});if(this.saddle)this.saddle.visible=this.love>=RIDE_AT;
   this.bones=[];for(let i=0;i<this.N+10;i++){const b=new THREE.Bone();b.matrixAutoUpdate=false;this.pose.add(b);this.bones.push(b)}
   const sk=new THREE.Skeleton(this.bones,this.bones.map(()=>new M4())),tint=C(this.hex[0]);tint.multiplyScalar(1/Math.max(tint.r,tint.g,tint.b)).lerp(C(0xffffff),this.wild&&J.tint?J.tint:1);
-  D.geos.forEach((g,i)=>{const m=new THREE.SkinnedMesh(g,new THREE.MeshLambertMaterial({map:D.maps[i],color:D.cards?0xc4c4c4:i?0xffffff:tint,...(D.cards&&i?{alphaTest:.14,side:THREE.DoubleSide}:{})}));m.shared=true;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.bind(sk,new M4());this.pose.add(m)});this.skeleton=sk;this.pull()};
+  D.geos.forEach((g,i)=>{const m=new THREE.SkinnedMesh(g,pbr(D.cards&&i?'plain':'skin',{map:D.maps[i],color:D.cards?0xc4c4c4:i?0xffffff:tint,...(D.cards&&i?{alphaTest:.14,side:THREE.DoubleSide}:{})},{scale:48}));m.shared=true;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.bind(sk,new M4());this.pose.add(m)});this.skeleton=sk;this.pull()};
  Dino.prototype.pull=function(){const D=MODELS[this.sp.model],B=this.bones,R=D.rest,I=R.inv,N=this.N,set=(i,m,inv)=>{B[i].matrix.multiplyMatrices(m,inv);B[i].matrixWorldNeedsUpdate=true};
   for(let i=0;i<N;i++)set(i,frameM(this.frames[i],tmp),I[i]);this.head.updateMatrix();set(N,this.head.matrix,I[N]);
   B[N+1].matrix.copy(B[N].matrix).multiply(R.hinge).multiply(rot.makeRotationX(this.jaw-RIG[this.sp.model].open)).multiply(R.unhinge);B[N+1].matrixWorldNeedsUpdate=true;

@@ -75,7 +75,7 @@ function rigGlove(){const D=MODELS.hand,S=4000,geo=D.geos[0];if(geo.attributes.s
 }
 // one glove with its own finger bones; friends' explorers wear these too (without the long sleeve)
 function makeGlove(k,sleeve){rigGlove();const D=MODELS.hand,S=4000,geo=D.geos[0],g=new THREE.Group();
- const put=m=>{m.shared=true;m.scale.setScalar(k/S);m.position.set(...GLOVE_AT).multiplyScalar(k);m.frustumCulled=false;g.add(m);return m},mat=i=>new THREE.MeshLambertMaterial({map:D.maps[i]});
+ const put=m=>{m.shared=true;m.scale.setScalar(k/S);m.position.set(...GLOVE_AT).multiplyScalar(k);m.frustumCulled=false;g.add(m);return m},mat=i=>pbr('cloth',{map:D.maps[i],roughness:i?.92:.55});
  const m=put(new THREE.SkinnedMesh(geo,mat(0))),bones=[new THREE.Bone()];m.add(bones[0]);for(const f of FINGERS)for(let i=0;i<3;i++){const b=new THREE.Bone();b.position.copy(f.p[i]);if(i)b.position.sub(f.p[i-1]);b.position.multiplyScalar(S);(i?bones[bones.length-1]:bones[0]).add(b);bones.push(b)}
  g.updateMatrixWorld(true);m.bind(new THREE.Skeleton(bones));if(sleeve)put(new THREE.Mesh(D.geos[1],mat(1)));g.k=k;g.bones=bones;g.skeleton=m.skeleton;g.a=FINGERS.map(()=>[0,0,0]);g.rotation.z=Math.PI;g.grip='ball';return g}
 function wearGlove(){if(!MODELS.hand||hand.glove)return;hand.simple.visible=false;hand.add(hand.glove=makeGlove(GLOVE_K,1))}
@@ -326,8 +326,8 @@ function tick(dt){
 }
 function loop(now){
  requestAnimationFrame(loop);const raw=(now-last)/1000;last=now;const dt=Math.min(raw,.05);frames++;tick(dt);
- if(raw<.25){slow=lerp(slow,raw,.03);if(frames>150&&frames%90==0){if(slow>.03&&pixelRatio>.65){pixelRatio-=.2;renderer.setPixelRatio(pixelRatio);resize()}else if(slow>.036&&sun.shadow.mapSize.x>1024){sun.shadow.mapSize.set(1024,1024);sun.shadow.map?.dispose();sun.shadow.map=null}}}
- renderer.render(scene,camera);
+ if(raw<.25){slow=lerp(slow,raw,.03);if(frames>150&&frames%90==0){if(slow>.028&&gfxDown());else if(slow>.03&&pixelRatio>.65){pixelRatio-=.2;renderer.setPixelRatio(pixelRatio);resize()}else if(slow>.036&&sun.shadow.mapSize.x>1024){sun.shadow.mapSize.set(1024,1024);sun.shadow.map?.dispose();sun.shadow.map=null}}}
+ renderFrame(dt);
 }
 wearGlove();guideInit();netInit();$('play').disabled=false;$('play').textContent='Play';requestAnimationFrame(loop);
 addEventListener('pagehide',save);

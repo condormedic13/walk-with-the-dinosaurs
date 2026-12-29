@@ -60,8 +60,8 @@ Object.assign(HEADS,{
  anky:{up:[[-.3,0,.4,.3],[0,.05,.46,.36],[.3,.05,.42,.33],[.65,-.02,.32,.25],[.95,-.1,.2,.14],[1,-.1,.03,.03]],jaw:[[0,-.06,.34,.1],[.5,-.06,.24,.08],[.82,-.06,.06,.04]],eye:[.4,.14,.3,.065]},
  small2:{...HEADS.stego}
 });
-const SEG=12, eyeW=new THREE.MeshLambertMaterial({color:0xffc23a,emissive:0x6b4400}), eyeB=new THREE.MeshBasicMaterial({color:0x0c0906}), eyeG=new THREE.MeshBasicMaterial({color:0xffffff}), sph=new THREE.SphereGeometry(1,12,9);
-const pinkM=new THREE.MeshLambertMaterial({color:0xd8616a}), boneM=new THREE.MeshLambertMaterial({color:0xf3e8cb,flatShading:true});
+const SEG=12, eyeW=PBR?new THREE.MeshStandardMaterial({color:0xffc23a,emissive:0x4a2f00,roughness:.08}):new THREE.MeshLambertMaterial({color:0xffc23a,emissive:0x6b4400}), eyeB=PBR?new THREE.MeshStandardMaterial({color:0x0c0906,roughness:.05}):new THREE.MeshBasicMaterial({color:0x0c0906}), eyeG=new THREE.MeshBasicMaterial({color:0xffffff}), sph=new THREE.SphereGeometry(1,12,9);
+const skinM=pbr('skin',{vertexColors:true,flatShading:!PBR,roughness:.7}),skinB=pbr('skin',{vertexColors:true,flatShading:true,roughness:.7},{rest:1}),pinkM=pbr('plain',{color:0xd8616a,roughness:.3}), boneM=pbr('plain',{color:0xf3e8cb,flatShading:true,roughness:.45});
 function skin(c,sinA,ring,sp,out,k,side){ // top colour, belly colour, stripes
  tmpC.copy(c.top).lerp(c.belly,1-ss(-.65,.05,sinA));
  if(sp.stripe&&sinA>-.1&&ring%4<1.5)tmpC.lerp(c.mark,.85);else if(!sp.stripe&&sinA>.55)tmpC.lerp(c.mark,.6);
@@ -91,7 +91,7 @@ class Dino{
   for(let i=0;i<this.N;i++)for(let j=0;j<SEG;j++){skin(this.c,Math.sin(j/SEG*Math.PI*2),i,this.sp,col,(i*SEG+j)*3,j);if(i<this.N-1){const p=i*SEG+j,q=i*SEG+(j+1)%SEG;ix.push(p,q,q+SEG,p,q+SEG,p+SEG)}}
   const g=this.sg=new THREE.BufferGeometry();this.sv=new Float32Array(this.N*SEG*3);const nn=new Float32Array(this.sv.length);for(let i=1;i<nn.length;i+=3)nn[i]=1;
   g.setAttribute('position',new THREE.BufferAttribute(this.sv,3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('normal',new THREE.BufferAttribute(nn,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setIndex(ix);
-  const m=mesh(g);m.frustumCulled=false;m.receiveShadow=true;this.pose.add(m);this.cp=R.map(()=>({x:0,y:0,z:0,yaw:0,p:0}));this.frames=[];for(let i=0;i<this.N;i++)this.frames.push({p:new V3(),r:new V3(),u:new V3(),t:new V3()});
+  const m=mesh(g,PBR?skinB:flat);m.frustumCulled=false;m.receiveShadow=true;this.pose.add(m);this.cp=R.map(()=>({x:0,y:0,z:0,yaw:0,p:0}));this.frames=[];for(let i=0;i<this.N;i++)this.frames.push({p:new V3(),r:new V3(),u:new V3(),t:new V3()});
  }
  bend(tailYaw,tailPitch,neckYaw,neckPitch){
   const R=this.sp.rings,[a,b]=this.sp.body,n=R.length,P=this.cp;
@@ -105,14 +105,14 @@ class Dino{
   for(let i=0;i<this.N;i++){const f=F[i],k=Math.min(i/this.SUB|0,n-2),t=i/this.SUB-k;f.t.copy(F[Math.min(i+1,this.N-1)].p).sub(F[Math.max(i-1,0)].p).normalize();f.u.crossVectors(f.t,f.r).normalize();
    const rx=cr(R[Math.max(k-1,0)][2],R[k][2],R[k+1][2],R[Math.min(k+2,n-1)][2],t)*br,ry=cr(R[Math.max(k-1,0)][3],R[k][3],R[k+1][3],R[Math.min(k+2,n-1)][3],t)*br;f.ry=ry;f.rx=rx;
    for(let j=0;j<SEG;j++){const A=j/SEG*Math.PI*2,c=Math.cos(A)*rx,s=Math.sin(A)*ry,o=(i*SEG+j)*3;v[o]=f.p.x+f.r.x*c+f.u.x*s;v[o+1]=f.p.y+f.u.y*s;v[o+2]=f.p.z+f.r.z*c+f.u.z*s}}
-  this.sg.attributes.position.needsUpdate=true;
+  this.sg.attributes.position.needsUpdate=true;if(PBR&&!this.sg.attributes.aRest)this.sg.setAttribute('aRest',new THREE.BufferAttribute(this.sv.slice(),3)); // scales stay put on the skin while it bends
  }
  buildHead(hs){
   const H=HEADS[this.sp.head],c=this.c,L=this.sp.hl*hs,h=this.head=new THREE.Group();h.rotation.order='YXZ';h.scale.setScalar(L);
-  h.add(mesh(loftGeo(H.up,c,this.sp)));const j=this.jawG=new THREE.Group();j.position.set(0,-H.up[2][3]*.55,.08);j.add(mesh(loftGeo(H.jaw,c,this.sp,1)));
+  h.add(mesh(loftGeo(H.up,c,this.sp),skinM));const j=this.jawG=new THREE.Group();j.position.set(0,-H.up[2][3]*.55,.08);j.add(mesh(loftGeo(H.jaw,c,this.sp,1),skinM));
   const tg=new THREE.Mesh(sph,pinkM);tg.scale.set(H.jaw[1][2]*.6,.03,.3);tg.position.set(0,H.jaw[1][3]*.95,.45);j.add(tg);h.add(j);
   this.eyes=[-1,1].map(s=>{const g=new THREE.Group(),[x,y,z,r]=H.eye;g.position.set(x*s,y,z);const R=r*(this.baby?1.3:1);g.scale.setScalar(R);const w=new THREE.Mesh(sph,eyeW),p=new THREE.Mesh(sph,eyeB),q=new THREE.Mesh(sph,eyeG);w.scale.set(.75,1,1);p.position.set(s*.42,.02,.2);p.scale.set(.45,.66,.6);q.position.set(s*.8,.32,.42);q.scale.setScalar(.17);g.add(w,p,q);
-   const lid=mesh(new Build().add(new THREE.SphereGeometry(1.12,10,5,0,Math.PI*2,0,Math.PI/2),c.top.getHex()).geo());lid.scale.set(.8,1,1);g.lid=lid;g.add(lid);h.add(g);return g});
+   const lid=mesh(new Build().add(new THREE.SphereGeometry(1.12,10,5,0,Math.PI*2,0,Math.PI/2),c.top.getHex()).geo(),skinM);lid.scale.set(.8,1,1);g.lid=lid;g.add(lid);h.add(g);return g});
   const b=new Build(),A=c.acc.getHex(),T=c.top.getHex(),M=c.mark.getHex(),bone=0xf3e8cb,k=this.sp.head;
   if(H.teeth)for(let i=0;i<H.teeth;i++)for(const s of[-1,1]){const t=.38+i/H.teeth*.58,w=lerp(H.up[3][2],H.up[5][2],(t-.4)/.6)*.88;b.add(cone(.017,k=='rex'?.1:.05,4),bone,[s*w,k=='rex'?-.11:-.075,t],[Math.PI,0,0])}
   for(const s of[-1,1])if(k!='ptero')b.add(ico(.022,0),0x2a1c12,[s*H.up[H.up.length-2][2]*.7,H.up[H.up.length-2][1]+.05,H.up[H.up.length-2][0]-.03]);
@@ -137,11 +137,11 @@ class Dino{
  }
  buildLegs(){
   const c=this.c,T=c.top.getHex(),B=c.belly.getHex(),claw=0x2b231c;
-  this.legs=this.sp.legs.map(l=>{const o={...l},seg=(len,r0,r1,h,k=1)=>{const b=new Build();b.add(cyl(r0,r1,len,9),h,[0,-len/2,0],[0,0,0],[1,1,k],.1);b.add(ico(r0,1),h,[0,0,0],[0,0,0],[1,1,k],.1);const m=mesh(b.geo());this.pose.add(m);return m};
+  this.legs=this.sp.legs.map(l=>{const o={...l},seg=(len,r0,r1,h,k=1)=>{const b=new Build();b.add(cyl(r0,r1,len,9),h,[0,-len/2,0],[0,0,0],[1,1,k],.1);b.add(ico(r0,1),h,[0,0,0],[0,0,0],[1,1,k],.1);const m=mesh(b.geo(),skinM);this.pose.add(m);return m};
    const pillar=!l.m;o.A=seg(l.a,l.r*1.25,l.r*.72,T,1.35);o.B=seg(l.b,l.r*.75,l.r*(pillar?.72:.4),T);if(l.m)o.M=seg(l.m,l.r*.42,l.r*.34,c.mark.getHex());
    const f=new Build(),r=l.r;if(pillar){f.add(cyl(r*.75,r*.98,r*.7,9),T,[0,r*.35,0],[0,0,0],1,.1);for(let i=-1;i<2;i++)f.add(ico(r*.27,1),bone2,[i*r*.52,r*.16,r*.8])}
    else for(let i=-1;i<2;i++){f.add(cone(r*.3,r*2.1,5),c.mark.getHex(),[i*r*.5,r*.22,r*.8],[Math.PI/2,0,-i*.35]);f.add(cone(r*.16,r*.7,4),claw,[i*r*.88,r*.22,r*1.95],[1.75,0,-i*.35])}
-   o.F=mesh(f.geo());this.pose.add(o.F);return o});
+   o.F=mesh(f.geo(),skinM);this.pose.add(o.F);return o});
  }
  extras(){
   const sp=this.sp,c=this.c;this.att=[];const stick=(m,ri,up)=>{m.matrixAutoUpdate=false;this.pose.add(m);this.att.push({m,ri,up})};
@@ -223,7 +223,7 @@ class Dino{
   if(this.saddle)this.saddle.visible=this.love>=RIDE_AT;
  }
 }
-const RIDE_AT=40,bone2=0xe9dcc0,extraMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+const RIDE_AT=40,bone2=0xe9dcc0,extraMat=pbr('plain',{vertexColors:true,side:THREE.DoubleSide,roughness:.6});
 const BABY={trike:[0xe58a3d,0xffe3b0,0xb7521e,0xffc62e],brachio:[0x5fa9c4,0xe3f1e2,0x3b7a99,0xffd12e],rex:[0xc55a35,0xffdcae,0x7d2c17,0xffb52e],para:[0x4db596,0xf4ecc4,0x226e63,0xff7b3a],stego:[0xa6b23f,0xf6efbf,0xd9622b,0xffb52e]};
 const babyCols=k=>BABY[k]||PALS[(k.charCodeAt(0)*7+k.length)%PALS.length];
 function wildDino(sp,x,z){const scale=sp.len/BASELEN[sp.kind]/(SPECIES[sp.kind].scale||1);return new Dino(sp.kind,sp.name,sp.cols,x,z,{scale:clamp(scale,sp.kind=='compy'?.45:.24,2.3),big:sp.len>=4.5&&!!SPECIES[sp.kind].saddle,label:sp.label+(sp.known?', '+sp.len+' m long':''),wild:true,key:sp.name,h:sp.h,love:sp.len>=4.5?8:15})}
