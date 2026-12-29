@@ -120,6 +120,56 @@ function updateSky(dt,focus){
  sky.position.copy(camera.position);U.uT.value+=dt;
 }
 
+// ---------- high-poly shapes (not used on Low graphics) ----------
+// Detailed versions never draw from rnd(), so every player's world is laid out the same at any graphics level.
+const HP=PBR;let LOW=!HP;
+const n3d=(x,y,z,f=1)=>noise(x*f+y*f*.7+31.7,z*f-y*f*.9+12.3);
+// smooth shading that keeps real creases: average the faces around each point that lean the same way
+function creaseNormals(v,cos=.55){const m=v.length/3,n=m/3,F=new Float32Array(m),L=new Float32Array(n),N=new Float32Array(v.length),K=new Int32Array(v.length);
+ for(let i=0;i<n;i++){const o=i*9,ax=v[o+3]-v[o],ay=v[o+4]-v[o+1],az=v[o+5]-v[o+2],bx=v[o+6]-v[o],by=v[o+7]-v[o+1],bz=v[o+8]-v[o+2],x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx;F[i*3]=x;F[i*3+1]=y;F[i*3+2]=z;L[i]=Math.sqrt(x*x+y*y+z*z)||1e-9}
+ for(let i=0;i<K.length;i++)K[i]=Math.round(v[i]*2000);
+ let B=16;while(B<m)B*=2;const head=new Int32Array(B).fill(-1),next=new Int32Array(m); // corners in the same place form a chain
+ for(let a=0;a<m;a++){const h=(Math.imul(K[a*3],73856093)^Math.imul(K[a*3+1],19349663)^Math.imul(K[a*3+2],83492791))&(B-1);next[a]=head[h];head[h]=a}
+ for(let h=0;h<B;h++)for(let a=head[h];a>=0;a=next[a]){const f=a/3|0,p=a*3,fx=F[f*3],fy=F[f*3+1],fz=F[f*3+2],lim=cos*L[f];let x=0,y=0,z=0;
+  for(let b=head[h];b>=0;b=next[b]){const q=b*3;if(K[q]!=K[p]||K[q+1]!=K[p+1]||K[q+2]!=K[p+2])continue;const g=b/3|0,gx=F[g*3],gy=F[g*3+1],gz=F[g*3+2];if(fx*gx+fy*gy+fz*gz>lim*L[g]){x+=gx;y+=gy;z+=gz}}
+  const q=Math.sqrt(x*x+y*y+z*z)||1;N[p]=x/q;N[p+1]=y/q;N[p+2]=z/q}
+ return N}
+const crv=(p,q,r,s,t)=>.5*(2*q+(r-p)*t+(2*p-5*q+4*r-s)*t*t+(3*q-p-3*r+s)*t*t*t);
+// a smooth limb with rounded ends through pts [x,y,z, width, depth]
+function tube(b,pts,col,seg=14,sub=4,cap=3,tip){const n=pts.length,c=col.isColor?col:C(col),e=tip==null?c:C(tip),S=[],at=(k,t,i)=>{const P=q=>pts[clamp(q,0,n-1)],g=q=>P(q)[i]??P(q)[3];return crv(g(k-1),g(k),g(k+1),g(k+2),t)};
+ for(let i=0;i<=(n-1)*sub;i++){const k=Math.min(i/sub|0,n-2),t=i/sub-k;S.push({p:new V3(at(k,t,0),at(k,t,1),at(k,t,2)),x:Math.max(at(k,t,3),.002),y:Math.max(at(k,t,4),.002),f:i/((n-1)*sub)})}
+ S.forEach((s,i)=>{s.t=S[Math.min(i+1,S.length-1)].p.clone().sub(S[Math.max(i-1,0)].p).normalize()});
+ const R=[],end=(s,d)=>{for(let k=cap;k>0;k--){const a=k/(cap+.35)*Math.PI/2;R.push({...s,p:s.p.clone().addScaledVector(s.t,d*Math.min(s.x,s.y)*Math.sin(a)*.85),x:s.x*Math.cos(a),y:s.y*Math.cos(a)})}};
+ end(S[0],-1);R.push(...S);const m=R.length;end(S[S.length-1],1);R.push(...R.splice(m).reverse());
+ const side=Math.abs(S[0].t.x)>.9?new V3(0,0,1):new V3(1,0,0),V=R.map(s=>{const a=side.clone().addScaledVector(s.t,-side.dot(s.t)).normalize(),u=new V3().crossVectors(s.t,a);return Array.from({length:seg},(_,j)=>{const q=j/seg*Math.PI*2,x=Math.cos(q)*s.x,y=Math.sin(q)*s.y;return[s.p.x+a.x*x+u.x*y,s.p.y+a.y*x+u.y*y,s.p.z+a.z*x+u.z*y]})}),K=R.map(s=>{const o=c.clone().lerp(e,s.f*s.f),p=s.p;return o.multiplyScalar(.92+.16*n3d(p.x,p.y,p.z,3))});
+ for(let i=0;i<V.length-1;i++)for(let j=0;j<seg;j++){const q=(j+1)%seg;b.quad(V[i][j],V[i][q],V[i+1][q],V[i+1][j],K[i])}
+ for(const[r,k,f]of[[V[0],K[0],1],[V[V.length-1],K[K.length-1],0]])for(let j=1;j<seg-1;j++)f?b.tri(r[0],r[j+1],r[j],k):b.tri(r[0],r[j],r[j+1],k);return b}
+// a closed wall around the y axis: f(angle, 0..1) gives the point
+const WHITE=C(0xffffff);function wall(b,nu,nv,f,col){const from=b.v.length,P=[];for(let j=0;j<=nv;j++){P.push([]);for(let i=0;i<nu;i++)P[j].push(f(i/nu*Math.PI*2,j/nv))}for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const k=(i+1)%nu;b.quad(P[j][i],P[j+1][i],P[j+1][k],P[j][k],WHITE)}for(let i=from;i<b.v.length;i+=3){const q=col([b.v[i],b.v[i+1],b.v[i+2]]);b.c[i]=q.r;b.c[i+1]=q.g;b.c[i+2]=q.b}return b}
+function roughen(b,from,amp,f){for(let i=from;i<b.v.length;i+=3){const[x,y,z]=[b.v[i],b.v[i+1],b.v[i+2]];b.v[i]+=(n3d(x,y,z,f)-.5)*amp;b.v[i+1]+=(n3d(y+9,z,x,f)-.5)*amp;b.v[i+2]+=(n3d(z+5,x,y,f)-.5)*amp}return b}
+let hs1=1;const h1=()=>hash(hs1++*.731,hs1*.317);
+// thousands of single leaves over rounded clumps {p, s (radii), c}; each leaf is lit as part of its clump
+function foliage(blobs,per,size){const v=[],c=[],nn=[],d=new V3(),t=new V3(),w=new V3(),p=new V3(),q=C(0);
+ blobs.forEach((B,bi)=>{for(let i=0;i<per;i++){const y=1-2*(i+.5)/per,r=Math.sqrt(1-y*y),a=i*2.39996+bi;d.set(Math.cos(a)*r,y,Math.sin(a)*r);const k=.84+h1()*.26;p.set(B.p[0]+d.x*B.s[0]*k,B.p[1]+d.y*B.s[1]*k,B.p[2]+d.z*B.s[2]*k);
+  if(blobs.some((o,j)=>j!=bi&&((p.x-o.p[0])/o.s[0])**2+((p.y-o.p[1])/o.s[1])**2+((p.z-o.p[2])/o.s[2])**2<.62)){h1();continue}
+  d.set(d.x/B.s[0],d.y/B.s[1],d.z/B.s[2]).normalize();const L=size*(.7+h1()*.7),A=h1()*6.283;t.set(Math.cos(A),-.35-h1()*.5,Math.sin(A));t.addScaledVector(d,-t.dot(d)*.75).normalize();w.crossVectors(d,t).normalize().multiplyScalar(L*.27);
+  const m=[p.x+t.x*L*.45+d.x*L*.1,p.y+t.y*L*.45+d.y*L*.1,p.z+t.z*L*.45+d.z*L*.1],T=[p.x+t.x*L,p.y+t.y*L-L*.12,p.z+t.z*L],P0=p.toArray(),X=[m[0]-w.x,m[1]-w.y,m[2]-w.z],Y=[m[0]+w.x,m[1]+w.y,m[2]+w.z];
+  q.copy(B.c).multiplyScalar((.62+.55*h1())*(.82+.3*(d.y*.5+.5)));for(const z of[P0,Y,T,P0,T,X]){v.push(...z);c.push(q.r,q.g,q.b);nn.push(d.x,d.y*.8+.25,d.z)}}});
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nn,3));g.normalizeNormals();return g}
+// a frond made of separate leaflets either side of a stem
+function pinnate(b,len,w,droop,yaw,tilt,cols,o,pairs,wide=.5){const ca=Math.cos(yaw),sa=Math.sin(yaw),P=(t,k=0,up=0)=>{const r=len*t*Math.cos(tilt)*(1-.12*t),y=len*t*Math.sin(tilt)-droop*t*t;return[o[0]+ca*r-sa*k,o[1]+y+up,o[2]+sa*r+ca*k]},K=cols.map(x=>C(x)),st=K[0].clone().multiplyScalar(.6),e=w*.035+.004;
+ for(let i=0;i<6;i++){const a=i/6,z=(i+1)/6;b.quad(P(a,-e*(1-a)),P(z,-e*(1-z)-.001),P(z,e*(1-z)+.001),P(a,e*(1-a)),st)}
+ for(let i=0;i<pairs;i++){const t=.1+.9*i/pairs,k=w*Math.sin(Math.PI*Math.min(.12+t*.86,1)),g=wide/pairs;for(const s of[-1,1]){const c=K[(i+(s>0?1:0))%K.length].clone().multiplyScalar(.8+h1()*.4);b.tri(P(t-g*.5,0,.004),P(t+g+k/len*.45,k*s,-k*.32),P(t+g*.7,0,.004),c)}}return b}
+// near an instance its detailed version is drawn; farther away the simple one takes over
+const LODS=[];
+function scatterLod(lo,hi,list,R){if(!list.length)return;const refs=lo.map(([g,m,sh])=>scatter(g,m,list,sh));if(!HP)return;const cap=48,parts=hi.map(([g,m,from,sh])=>{const q=new THREE.InstancedMesh(g,m,cap);q.setColorAt(0,C(0xffffff));q.count=0;q.castShadow=sh;q.receiveShadow=true;q.frustumCulled=false;scene.add(q);return{q,from}});LODS.push({list,refs,parts,R,near:new Map(),cap})}
+{const M=new THREE.Matrix4(),Z=new THREE.Matrix4().makeScale(1e-5,1e-5,1e-5),c=C(0);
+ var updateLods=(cx,cz,k)=>{for(const L of LODS){const R=L.R*k,now=[];L.list.forEach((o,i)=>{const d=Math.hypot(o.x-cx,o.z-cz);if(d<(L.near.has(i)?R*1.12:R))now.push([d,i])});if(now.length>L.cap){now.sort((a,b)=>a[0]-b[0]);now.length=L.cap}
+  if(now.length==L.near.size&&now.every(([,i])=>L.near.has(i)))continue;const old=L.near,near=L.near=new Map();
+  for(const[,i]of now)near.set(i,old.get(i)||(L.refs[0].get(L.list[i])[0].getMatrixAt(L.refs[0].get(L.list[i])[1],M),M.clone()));
+  for(const r of L.refs){for(const[i,m]of old)if(!near.has(i)){const[q,j]=r.get(L.list[i]);q.setMatrixAt(j,m);q.instanceMatrix.needsUpdate=true}for(const i of near.keys())if(!old.has(i)){const[q,j]=r.get(L.list[i]);q.setMatrixAt(j,Z);q.instanceMatrix.needsUpdate=true}}
+  for(const{q,from}of L.parts){let j=0;for(const[i,m]of near){const[s,x]=L.refs[from].get(L.list[i]);s.getColorAt(x,c);q.setMatrixAt(j,m);q.setColorAt(j++,c)}q.count=j;q.visible=j>0;q.instanceMatrix.needsUpdate=true;q.instanceColor.needsUpdate=true}}}}
+
 // ---------- mesh building helpers ----------
 class Build{ // collects coloured triangles from many primitives into one geometry
  constructor(){this.v=[];this.c=[]}
@@ -128,21 +178,24 @@ class Build{ // collects coloured triangles from many primitives into one geomet
  add(g,hex,p=[0,0,0],r=[0,0,0],s=[1,1,1],jit=0){
   if(typeof s=='number')s=[s,s,s];const m=new THREE.Matrix4().compose(new V3(...p),new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)),new V3(...s));
   const n=g.index?g.toNonIndexed():g,q=n.attributes.position,v=new V3(),base=C(hex);
+  if(g.lo!=null){for(let i=0;i<g.lo;i++)rnd();for(let i=0;i<q.count;i++){v.fromBufferAttribute(q,i).applyMatrix4(m);const k=1+(n3d(v.x,v.y,v.z,2.3)-.5)*jit*1.4;this.v.push(v.x,v.y,v.z);this.c.push(base.r*k,base.g*k,base.b*k)}return this}
   for(let i=0;i<q.count;i+=3){const k=1+(rnd()-.5)*jit;for(let j=0;j<3;j++){v.fromBufferAttribute(q,i+j).applyMatrix4(m);this.v.push(v.x,v.y,v.z);this.c.push(base.r*k,base.g*k,base.b*k)}}
   return this}
- geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.v,3));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));g.computeVertexNormals();return g}
+ geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.v,3));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));HP?g.setAttribute('normal',new THREE.BufferAttribute(creaseNormals(this.v),3)):g.computeVertexNormals();return g}
 }
-const cyl=(a,b,h,n=8)=>new THREE.CylinderGeometry(a,b,h,n), ico=(r,d=1)=>new THREE.IcosahedronGeometry(r,d), cone=(r,h,n=6)=>new THREE.ConeGeometry(r,h,n), box=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
-const flat=pbr('plain',{vertexColors:true,flatShading:true,roughness:.72}), nature=pbr('nature',{vertexColors:true,flatShading:true,roughness:.9});
+// on Medium and High these come out rounder; .lo remembers how many triangles the simple shape has
+const round=(g,l)=>{g.lo=l;return g},more=n=>n<5?9:Math.min(26,n*2.6|0);
+const cyl=(a,b,h,n=8)=>LOW?new THREE.CylinderGeometry(a,b,h,n):round(new THREE.CylinderGeometry(a,b,h,more(n)),new THREE.CylinderGeometry(a,b,h,n).index.count/3), ico=(r,d=1)=>LOW?new THREE.IcosahedronGeometry(r,d):round(new THREE.IcosahedronGeometry(r,d+(r<.15?1:2)),20*(d+1)**2), cone=(r,h,n=6)=>LOW?new THREE.ConeGeometry(r,h,n):round(new THREE.ConeGeometry(r,h,more(n)),new THREE.ConeGeometry(r,h,n).index.count/3), box=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
+const flat=pbr('plain',{vertexColors:true,flatShading:!HP,roughness:.72}), nature=pbr('nature',{vertexColors:true,flatShading:!HP,roughness:.9});
 const leafy=pbr('leaf',{vertexColors:true,side:THREE.DoubleSide,roughness:.6},{wind:1});
 function scatter(geo,mat,list,shadow){ // instanced, split into chunks so off-screen ones are skipped
- const ch={};
+ const ch={},refs=new Map();
  for(const o of list){const k=((o.x+HALF)/80|0)+100*((o.z+HALF)/80|0);(ch[k]??=[]).push(o)}
  const d=new THREE.Object3D();
  for(const k in ch){const l=ch[k];if(!l.length)continue;const m=new THREE.InstancedMesh(geo,mat,l.length);
-  l.forEach((o,i)=>{d.position.set(o.x,o.y,o.z);d.rotation.set(o.tx||0,o.r||0,o.tz||0);const s=o.s||1;d.scale.set(s,s*(o.sy||1),s);d.updateMatrix();m.setMatrixAt(i,d.matrix);m.setColorAt(i,o.c||tmpC.setScalar(.8+rnd()*.4))});
+  l.forEach((o,i)=>{d.position.set(o.x,o.y,o.z);d.rotation.set(o.tx||0,o.r||0,o.tz||0);const s=o.s||1;d.scale.set(s,s*(o.sy||1),s);d.updateMatrix();m.setMatrixAt(i,d.matrix);m.setColorAt(i,o.c||tmpC.setScalar(.8+rnd()*.4));refs.set(o,[m,i])});
   m.computeBoundingSphere();m.castShadow=!!shadow;m.receiveShadow=true;scene.add(m)}
-}
+ return refs}
 function frond(b,len,w,droop,yaw,tilt,col,o=[0,0,0],n=5){ // one arching leaf with a folded midrib
  const c=C(col),c2=c.clone().multiplyScalar(.72),P=t=>{const r=len*t*Math.cos(tilt)*(1-.12*t),y=len*t*Math.sin(tilt)-droop*t*t;return[r,y]};
  const at=(t,s)=>{const[r,y]=P(t),k=w*Math.sin(Math.PI*Math.min(.08+t*.95,1))*s;return[o[0]+Math.cos(yaw)*r-Math.sin(yaw)*k,o[1]+y-Math.abs(k)*.3,o[2]+Math.sin(yaw)*r+Math.cos(yaw)*k]};
@@ -165,40 +218,61 @@ const pickTree=()=>{let r=rnd();for(const k in B.trees)if(k!='n'&&(r-=B.trees[k]
   if(!dry(x,z,6)||camp(x,z)<29||!clearOf(x,z,6)||near(x,z,8.5)||(z<FALLZ+3&&riverD(x,z)<12))continue;
   trees.push({x,z,y:height(x,z)-.3,r:rr(0,6),s:rr(.75,1.3),kind:pickTree()})}
  const leafC=[0x2f7a2b,0x3f8f2e,0x256b30,0x5a9c33];
- const kapok=v=>{seed=99+v;const t=new Build(),l=new Build(),H=v?21:17,bark=v?0x8d8069:0x6f5638;
+ const kapok=v=>{seed=99+v;LOW=true;const blobs=[];let vine=0;const t=new Build(),l=new Build(),H=v?21:17,bark=v?0x8d8069:0x6f5638;
   t.add(cyl(.42,.85,H,9),bark,[0,H/2,0],[0,0,0],1,.15);
   for(let k=0;k<5;k++){const a=k*1.257+v,c=Math.cos(a),s=Math.sin(a),n=[-s*.13,c*.13],col=C(bark).multiplyScalar(.9);
    const p=[c*.4,4.2,s*.4],q=[c*2.1,-.4,s*2.1],r=[c*.3,-.4,s*.3];const L=([x,y,z],m)=>[x+n[0]*m,y,z+n[1]*m];
    t.tri(L(p,1),L(r,1),L(q,1),col).tri(L(p,-1),L(q,-1),L(r,-1),col).quad(L(p,-1),L(p,1),L(q,1),L(q,-1),col)}
   for(let k=0;k<4;k++){const a=k*1.6+v;t.add(cyl(.12,.26,6,6),bark,[Math.cos(a)*2,H-.6,Math.sin(a)*2],[Math.sin(a)*.95,0,-Math.cos(a)*.95],1,.15)}
-  for(let k=0;k<7;k++){const a=k*1.05,R=k?rr(2.8,4.4):0;l.add(ico(1,1),leafC[k%4],[Math.cos(a)*R,H+rr(.2,2.4)+(k?0:1.8),Math.sin(a)*R],[rr(0,3),rr(0,3),0],[rr(2.7,3.7),rr(1.2,1.9),rr(2.7,3.7)],.35)}
+  for(let k=0;k<7;k++){const a=k*1.05,R=k?rr(2.8,4.4):0,p=[Math.cos(a)*R,H+rr(.2,2.4)+(k?0:1.8),Math.sin(a)*R],q=[rr(0,3),rr(0,3),0],s=[rr(2.7,3.7),rr(1.2,1.9),rr(2.7,3.7)];l.add(ico(1,1),leafC[k%4],p,q,s,.35);blobs.push({p,s:[s[0]*.95,s[1]*1.05,s[2]*.95],c:C(leafC[k%4])})}
+  vine=l.v.length;
   for(let k=0;k<5;k++){const a=k*1.3+.5,R=rr(1.6,4),L=rr(5,11),x=Math.cos(a)*R,z=Math.sin(a)*R;l.add(cyl(.035,.035,L,3),0x4c6b2a,[x,H-L/2+.6,z]);for(let j=0;j<5;j++)frond(l,.5,.13,.3,rr(0,6),-.3,0x4f9a35,[x,H-1-j*L*.17,z],2)}
-  return[t.geo(),l.geo()]};
- for(const v of[0,1]){const L=trees.filter(o=>o.kind==(v?'b':'a'));if(!L.length)continue;const[t,l]=kapok(v);scatter(t,nature,L,true);scatter(l,nature,L,true);L.forEach(o=>addSolid(o.x,o.z,1.05*o.s))}
+  LOW=!HP;const lo=[t.geo(),l.geo()];if(!HP)return[lo];
+  // detailed: fluted trunk that swells into its buttress roots, curved boughs, and a crown of single leaves
+  const T=new Build(),bc=C(bark),fin=th=>{let q=0;for(let k=0;k<5;k++)q=Math.max(q,Math.cos(th-k*1.257-v));return Math.pow(Math.max(q,0),42)};
+  wall(T,72,30,(th,f)=>{const y=-.5+(H+.6)*f*f*.6+(H+.6)*f*.4,r=lerp(.86,.4,clamp(y/H,0,1))*(1+.1*(noise(Math.cos(th)*3.5+y*.12,Math.sin(th)*3.5+7)-.5)+.05*Math.sin(th*9+y*.4)),B=lerp(2.15,.3,Math.pow(clamp((y+.4)/5,0,1),.62)),q=fin(th),R=Math.max(r,B*q);return[Math.cos(th)*R,y,Math.sin(th)*R]},p=>bc.clone().multiplyScalar(.78+.4*n3d(p[0],p[1]*.35,p[2],2.6)));
+  for(let k=0;k<7;k++){const a=k*.9+v,c=Math.cos(a),z=Math.sin(a),e=k%2?3.6:4.6;tube(T,[[c*.1,H-3.4,z*.1,.3],[c*1.2,H-1.9,z*1.2,.24],[c*2.6,H-.5,z*2.6,.16],[c*e,H+.6,z*e,.07]],bark,10,4,1)}
+  const I=new Build();LOW=true;const keep=seed;for(const b of blobs)I.add(new THREE.IcosahedronGeometry(1,3),b.c.clone().multiplyScalar(.5).getHex(),b.p,[0,0,0],b.s.map(x=>x*.86));seed=keep;LOW=false;roughen(I,0,.55,.9);
+  const Vn=new Build();Vn.v=l.v.slice(vine);Vn.c=l.c.slice(vine);
+  return[lo,[T.geo(),I.geo(),foliage(blobs,560,.62),Vn.geo()]]};
+ for(const v of[0,1]){const L=trees.filter(o=>o.kind==(v?'b':'a'));if(!L.length)continue;const[[t,l],h]=kapok(v);scatterLod([[t,nature,true],[l,nature,true]],h&&[[h[0],nature,0,true],[h[1],nature,1,true],[h[2],leafy,1,false],[h[3],nature,1,false]],L,52);L.forEach(o=>addSolid(o.x,o.z,1.05*o.s))}
  // conifers: stacked, slightly ragged skirts of needles
- const conifer=(H,rw,sk,skirts,cols,bark,snow)=>{const b=new Build();b.add(cyl(rw*.35,rw,H,9),bark,[0,H/2,0],[0,0,0],1,.2);b.add(cyl(rw*.95,rw*1.5,1.6,9),bark,[0,.5,0],[0,0,0],1,.2);
-  for(let k=0;k<skirts;k++){const t=k/skirts,y=lerp(H*sk,H*.99,t),R=lerp(H*.17,H*.035,t),h=H*.95/skirts*1.15;b.add(cone(R,h,9),cols[k%cols.length],[0,y,0],[rr(-.05,.05),k,rr(-.05,.05)],1,.25);if(snow)b.add(cone(R*.86,h*.62,9),0xf4f9fd,[0,y+h*.24,0],[0,k,0],1,.06)}return b.geo()};
- for(const[k,g]of[['pine',()=>conifer(15,.42,.25,7,[0x3f6b2e,0x4d7d35],0x6b4a30)],['snowpine',()=>conifer(14,.4,.17,7,[0x2f5a48,0x3a6a52],0x5a463a,1)],['redwood',()=>conifer(36,1.35,.42,9,[0x37602f,0x456f33],0x8a4a2c)]]){const L=trees.filter(o=>o.kind==k);if(!L.length)continue;scatter(g(),nature,L,true);L.forEach(o=>addSolid(o.x,o.z,(k=='redwood'?1.6:.55)*o.s))}
+ const conifer=(H,rw,sk,skirts,cols,bark,snow)=>{LOW=true;const b=new Build();b.add(cyl(rw*.35,rw,H,9),bark,[0,H/2,0],[0,0,0],1,.2);b.add(cyl(rw*.95,rw*1.5,1.6,9),bark,[0,.5,0],[0,0,0],1,.2);
+  for(let k=0;k<skirts;k++){const t=k/skirts,y=lerp(H*sk,H*.99,t),R=lerp(H*.17,H*.035,t),h=H*.95/skirts*1.15;b.add(cone(R,h,9),cols[k%cols.length],[0,y,0],[rr(-.05,.05),k,rr(-.05,.05)],1,.25);if(snow)b.add(cone(R*.86,h*.62,9),0xf4f9fd,[0,y+h*.24,0],[0,k,0],1,.06)}
+  LOW=!HP;const lo=b.geo();if(!HP)return[lo];
+  const T=new Build(),N=new Build(),bc=C(bark);wall(T,40,26,(th,f)=>{const y=-.5+(H*.97+.5)*f,r=rw*lerp(1,.05,f)*(1+.55*Math.exp(-Math.max(y,0)*1.1/Math.max(rw,.5))*(1+.35*Math.cos(th*5+k0)))*(1+.16*(noise(Math.cos(th)*4+9,Math.sin(th)*4+y*.1)-.5)+.05*Math.sin(th*11));return[Math.cos(th)*r,y,Math.sin(th)*r]},p=>bc.clone().multiplyScalar(.72+.5*n3d(p[0]/rw*.5,p[1]*.2,p[2]/rw*.5,3)));
+  for(let k=0;k<skirts*2-1;k++){const t=k/2/skirts,y=lerp(H*sk,H*.99,t),R=lerp(H*.17,H*.035,t),h=H*.95/skirts*1.15,m=Math.round(lerp(21,12,t));if(t<1){const sd=seed;N.add(new THREE.ConeGeometry(R*.62,h*1.25,14,1,true),C(cols[k%cols.length]).multiplyScalar(.5).getHex(),[0,y,0],[0,k,0],1,.2);seed=sd}for(let i=0;i<m;i++){const c=C(cols[k%cols.length]).getHex(),a=(i+(k%2)*.5)/m*6.283+h1()*.2,z=R*(.92+h1()*.3);pinnate(N,z,R*.21,h*.2,a,-.32-h1()*.12,snow?[0xf4f9fd,c,0xe6f0f6]:[c,C(c).multiplyScalar(1.25).getHex()],[0,y-h*.1,0],11,1.5)}}
+  return[lo,T.geo(),N.geo()]};const k0=1.3;
+ for(const[k,g]of[['pine',()=>conifer(15,.42,.25,7,[0x3f6b2e,0x4d7d35],0x6b4a30)],['snowpine',()=>conifer(14,.4,.17,7,[0x2f5a48,0x3a6a52],0x5a463a,1)],['redwood',()=>conifer(36,1.35,.42,9,[0x37602f,0x456f33],0x8a4a2c)]]){const L=trees.filter(o=>o.kind==k);if(!L.length)continue;const[c,t,n]=g();scatterLod([[c,nature,true]],[[t,nature,0,true],[n,leafy,0,true]],L,k=='redwood'?58:44);L.forEach(o=>addSolid(o.x,o.z,(k=='redwood'?1.6:.55)*o.s))}
  {const L=trees.filter(o=>o.kind=='dead');if(L.length){const b=new Build(),c=MAP=='volcano'?0x2b2526:MAP=='snow'?0x6b6460:0xa89478;b.add(cyl(.14,.45,6,7),c,[0,3,0],[0,0,.06],1,.2);for(let k=0;k<6;k++){const a=k*2.1,y=2.4+k*.6;b.add(cyl(.03,.12,2.6-k*.2,5),c,[Math.cos(a)*.9,y+.7,Math.sin(a)*.9],[Math.sin(a)*.95,0,-Math.cos(a)*.95],1,.2)}scatter(b.geo(),nature,L,true);L.forEach(o=>addSolid(o.x,o.z,.5*o.s))}}
  const TINT=B.tint?C(B.tint):null,tc=()=>TINT?TINT.clone().multiplyScalar(.9+rnd()*.5):undefined;
- const pt=new Build(),pl=new Build();for(let k=0;k<9;k++)pt.add(cyl(.17-k*.006,.21-k*.006,1.05,7),k%2?0x9a7d55:0x866a45,[Math.sin(k*.14)*1.1,k+.4,0],[0,0,-.14]);
+ LOW=true;const pt=new Build(),pl=new Build();for(let k=0;k<9;k++)pt.add(cyl(.17-k*.006,.21-k*.006,1.05,7),k%2?0x9a7d55:0x866a45,[Math.sin(k*.14)*1.1,k+.4,0],[0,0,-.14]);
  const tx=Math.sin(9*.14)*1.1;for(let k=0;k<13;k++)frond(pl,4.1,.55,3.1,k*.49,.45+(k%3)*.22,[0x4c9a2f,0x5fae38,0x3a8230][k%3],[tx,9.1,0],6);
  for(let k=0;k<5;k++)pl.add(ico(.17,0),0xc2571c,[tx+Math.cos(k*1.3)*.3,8.8,Math.sin(k*1.3)*.3]);
- const P=trees.filter(o=>o.kind=='palm');scatter(pt.geo(),nature,P,true);scatter(pl.geo(),leafy,P,true);P.forEach(o=>addSolid(o.x,o.z,.28*o.s));
+ const P=trees.filter(o=>o.kind=='palm');LOW=!HP;let ph;if(HP&&P.length){const T=new Build(),F=new Build(),bc=C(0x907150);wall(T,22,60,(th,f)=>{const y=-.4+9.6*f,r=lerp(.235,.15,f)*(1+.5*Math.exp(-(y+.4)*2.2))*(1+.13*((f*24)%1));return[Math.sin((y-.4)*.14)*1.1+Math.cos(th)*r,y,Math.sin(th)*r]},p=>bc.clone().multiplyScalar(.7+.5*n3d(p[0],p[1],p[2],5)));
+   for(let k=0;k<17;k++)pinnate(F,4.2,.85,3+(k%3)*.3,k*.37+(k%2)*.1,.35+(k%4)*.2,[[0x4c9a2f,0x59a637],[0x5fae38,0x4f9a30],[0x3a8230,0x4a9235]][k%3],[tx,9.1,0],30,.75);const sd=seed;for(let k=0;k<6;k++)F.add(new THREE.IcosahedronGeometry(.17,3),0x9a4a1c,[tx+Math.cos(k*1.05)*.28,8.8,Math.sin(k*1.05)*.28]);seed=sd;ph=[[T.geo(),nature,0,true],[F.geo(),leafy,1,true]]}
+ scatterLod([[pt.geo(),nature,true],[pl.geo(),leafy,true]],ph,P,48);P.forEach(o=>addSolid(o.x,o.z,.28*o.s));
 
  const place=(n,f,m=1.5,cl=0,h=.0)=>{const l=[];for(let i=0;i<n*4&&l.length<n;i++){const x=rr(-192,192),z=rr(-192,192);if(!dry(x,z,m)||camp(x,z)<cl||!clearOf(x,z,2.5))continue;l.push({x,z,y:height(x,z)-h,r:rr(0,6),...f()})}return l};
- const fern=new Build();for(let k=0;k<9;k++)frond(fern,1.25,.17,.75,k*.7,.95-(k%2)*.35,[0x4d9b35,0x3b8431,0x68b03f][k%3],[0,0,0],4);scatter(fern.geo(),leafy,place(B.ferns,()=>({s:rr(.7,1.8),c:tc()}),3.5,20));
- const big=new Build();for(let k=0;k<6;k++)frond(big,1.9,.4,.9,k*1.05,1.15-(k%2)*.35,[0x2f8c3a,0x45a544][k%2],[0,0,0],4);
+ const fern=new Build();for(let k=0;k<9;k++)frond(fern,1.25,.17,.75,k*.7,.95-(k%2)*.35,[0x4d9b35,0x3b8431,0x68b03f][k%3],[0,0,0],4);let fh;if(HP){const F=new Build();for(let k=0;k<15;k++)pinnate(F,1.3+h1()*.25,.27,.8,k*2.4,1.05-(k%3)*.3,[[0x4d9b35,0x5aa83e],[0x3b8431,0x4a943a],[0x68b03f,0x5aa038]][k%3],[0,0,0],17,.8);fh=[[F.geo(),leafy,0,false]]}
+ scatterLod([[fern.geo(),leafy]],fh,place(B.ferns,()=>({s:rr(.7,1.8),c:tc()}),3.5,20),24);
+ LOW=true;const big=new Build();for(let k=0;k<6;k++)frond(big,1.9,.4,.9,k*1.05,1.15-(k%2)*.35,[0x2f8c3a,0x45a544][k%2],[0,0,0],4);
  for(let k=0;k<5;k++){big.add(cone(.09,.42,4),0xe2371d,[.05*(k%2?1:-1),1.35+k*.17,0],[0,0,k%2?-.9:.9]);big.add(cone(.03,.16,4),0xffd12e,[.17*(k%2?1:-1),1.42+k*.17,0],[0,0,k%2?-.9:.9])}
- big.add(cyl(.03,.04,2.1,4),0x5a8f35,[0,1.05,0]);scatter(big.geo(),leafy,place(B.big,()=>({s:rr(.8,1.5)}),2.5,24),true);
+ big.add(cyl(.03,.04,2.1,4),0x5a8f35,[0,1.05,0]);LOW=!HP;let bh;if(HP){const F=new Build();for(let k=0;k<9;k++)frond(F,1.9+(k%2)*.25,.42,.95,k*.72,1.2-(k%3)*.3,[0x2f8c3a,0x45a544,0x3a9a3c][k%3],[0,0,0],14);const st=[];for(let k=0;k<4;k++)st.push([Math.sin(k)*.03,k*.7,0,.04]);tube(F,st,0x5a8f35,8,3,1);
+  for(let k=0;k<7;k++){const s=k%2?1:-1,y=1.3+k*.13;tube(F,[[0,y,0,.03],[s*.12,y+.05,0,.075,.05],[s*.26,y+.14,0,.045,.03],[s*.36,y+.27,0,.004]],0xe2371d,8,3,1,0xff6a2a);tube(F,[[s*.1,y+.08,0,.02],[s*.2,y+.17,0,.012],[s*.27,y+.27,0,.003]],0xffd12e,6,2,1)}bh=[[F.geo(),leafy,0,true]]}
+ scatterLod([[big.geo(),leafy,true]],bh,place(B.big,()=>({s:rr(.8,1.5)}),2.5,24),32);
  const gr=new Build();for(let k=0;k<7;k++){const a=k*.9,x=Math.cos(a)*.14,z=Math.sin(a)*.14,c=C([0x8abb42,0x6fa337,0xa3c94e][k%3]);gr.tri([x-.035,0,z],[x+.035,0,z],[x*3,.45+(k%3)*.12,z*3],c)}
  const gl=place(B.grass,()=>({s:rr(.7,MAP=='plains'?2.4:1.4),c:tc()}),2,0);for(let i=0;i<1500;i++){const a=rr(0,6.3),d=Math.sqrt(rnd())*34,x=CAMP.x+Math.cos(a)*d,z=CAMP.z+Math.sin(a)*d;if(riverD(x,z)>6)gl.push({x,z,y:height(x,z),r:rr(0,6),s:rr(.6,1.2),c:tc()})}if(PBR){for(const o of gl)if(!o.c)rnd()}else scatter(gr.geo(),leafy,gl); // pbr.js levels grow their own grass; keep the random sequence equal for multiplayer
- const fl=new Build();fl.add(cyl(.012,.012,.4,3),0x5a8f35,[0,.2,0]);for(let k=0;k<5;k++)frond(fl,.14,.05,.03,k*1.257,.3,0xffffff,[0,.4,0],2);fl.add(ico(.035,0),0xffd12e,[0,.42,0]);
+ LOW=true;const fl=new Build();fl.add(cyl(.012,.012,.4,3),0x5a8f35,[0,.2,0]);for(let k=0;k<5;k++)frond(fl,.14,.05,.03,k*1.257,.3,0xffffff,[0,.4,0],2);fl.add(ico(.035,0),0xffd12e,[0,.42,0]);
  if(MAP!='snow'&&MAP!='desert')scatter(fl.geo(),leafy,gl.filter((o,i)=>i%7==0).map(o=>({...o,x:o.x+.3,y:height(o.x+.3,o.z),s:1.3,c:C([0xff5a8a,0xffb52e,0xd36bff,0xffffff][rnd()*4|0])})));
  const rk=new Build();rk.add(ico(1,1),B.ground.rock,[0,.3,0],[0,0,0],[1,.75,.85],.25);rk.add(ico(.8,1),{snow:0xf4f9fd,desert:0xc4683e,volcano:0x4a4244}[MAP]||0x5d8a3c,[.05,.62,0],[0,0,0],[.95,.55,.8],.2);
- const rl=place(120,()=>({s:rr(.4,1.9)}),-1,32,.1);rl.forEach(o=>o.s>.7&&addSolid(o.x,o.z,o.s*.9,o.y+o.s));scatter(rk.geo(),nature,rl,true);
+ const rl=place(120,()=>({s:rr(.4,1.9)}),-1,32,.1);rl.forEach(o=>o.s>.7&&addSolid(o.x,o.z,o.s*.9,o.y+o.s));LOW=!HP;let rh;if(HP){const F=new Build(),g=new THREE.IcosahedronGeometry(1,9),sd=seed;F.add(g,B.ground.rock,[0,.3,0],[0,0,0],[1,.75,.85],.1);roughen(F,0,.42,1.7);roughen(F,0,.1,7);const n=F.v.length,top=C({snow:0xf4f9fd,desert:0xc4683e,volcano:0x4a4244}[MAP]||0x5d8a3c);seed=sd;
+   for(let i=0;i<n;i+=9){const y=(F.v[i+1]+F.v[i+4]+F.v[i+7])/3,k=ss(.55,.8,y+(n3d(F.v[i],y,F.v[i+2],3)-.5)*.5);for(let j=0;j<9;j+=3){F.c[i+j]=lerp(F.c[i+j],top.r,k);F.c[i+j+1]=lerp(F.c[i+j+1],top.g,k);F.c[i+j+2]=lerp(F.c[i+j+2],top.b,k)}}rh=[[F.geo(),nature,0,true]]}
+ scatterLod([[rk.geo(),nature,true]],rh,rl,38);LOW=true;
  const lg=new Build();lg.add(cyl(.42,.5,6,9),0x6b4d2e,[0,.4,0],[0,0,Math.PI/2],1,.2);lg.add(cyl(.36,.36,6.05,9),0x3a2817,[0,.4,0],[0,0,Math.PI/2]);for(let k=0;k<6;k++)lg.add(ico(.4,0),{snow:0xf4f9fd,desert:0xa8512e}[MAP]||0x5f9a3a,[k-2.4,.8,0],[0,k,0],[1.2,.3,.8],.2);
- scatter(lg.geo(),nature,place(45,()=>({s:rr(.7,1.1)}),4,34),true);
+ LOW=!HP;let lh;if(HP){const F=new Build(),mc={snow:0xf4f9fd,desert:0xa8512e}[MAP]||0x5f9a3a;tube(F,[[-3,.4,0,.5],[-1.5,.42,.05,.46],[0,.38,-.04,.47],[1.5,.42,.03,.44],[3,.4,0,.42]],0x6b4d2e,30,9,0);roughen(F,0,.13,2.4);tube(F,[[-3.03,.4,0,.4],[-2.98,.4,0,.4]],0x9a7a4e,24,1,0);tube(F,[[2.98,.4,0,.34],[3.03,.4,0,.34]],0x9a7a4e,24,1,0);tube(F,[[.8,.7,.1,.13],[1.1,1.05,.3,.09],[1.2,1.4,.35,.05]],0x6b4d2e,10,4,1);
+   const sd=seed;for(let k=0;k<11;k++)F.add(new THREE.IcosahedronGeometry(.4,3),mc,[k*.52-2.6,.79+(k%3)*.02,(k%2-.5)*.22],[0,k,0],[1.1,.24,.7],.2);seed=sd;lh=[[F.geo(),nature,0,true]]}
+ scatterLod([[lg.geo(),nature,true]],lh,place(45,()=>({s:rr(.7,1.1)}),4,34),36);
  const pad=new Build();{const c=C(0x5aa63c),e=C(0xa8433f);for(let k=0;k<13;k++){const a=k*.457+.2,b=a+.457,p=(t,r,y)=>[Math.cos(t)*r,y,Math.sin(t)*r];pad.tri([0,.04,0],p(b,1,.04),p(a,1,.04),c);pad.quad(p(a,1,.04),p(b,1,.04),p(b,1.07,.2),p(a,1.07,.2),e)}}
  const pads=[];for(let i=0;i<900&&pads.length<(MAP=='snow'||MAP=='desert'?0:110);i++){const lk=rnd()<.4,z=lk?LAKE.z+rr(-24,24):rr(-150,185),x=lk?LAKE.x+rr(-24,24):riverX(z)+rr(-9,9),h=height(x,z);if(h<-.7&&noise(x*.08,z*.08)>.45)pads.push({x,z,y:.03,r:rr(0,6),s:rr(.5,1.5)})}scatter(pad.geo(),leafy,pads);
 }
@@ -212,12 +286,12 @@ const shaftMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:
 // fruit bushes, nests, birds, butterflies, fireflies
 const bushes=[],eggs=[];
 {
- const b=new Build();for(let k=0;k<6;k++)b.add(ico(.55,1),[0x3c8a2f,0x4f9d38][k%2],[Math.cos(k)*.45,.5+(k%3)*.25,Math.sin(k)*.45],[k,k,0],1,.3);const bg=b.geo();
+ LOW=true;const b=new Build();for(let k=0;k<6;k++)b.add(ico(.55,1),[0x3c8a2f,0x4f9d38][k%2],[Math.cos(k)*.45,.5+(k%3)*.25,Math.sin(k)*.45],[k,k,0],1,.3);LOW=!HP;let bg=b.geo(),bl;if(HP){const I=[];for(let k=0;k<6;k++)I.push({p:[Math.cos(k)*.45,.5+(k%3)*.25,Math.sin(k)*.45],s:[.58,.55,.58],c:C([0x3c8a2f,0x4f9d38][k%2])});const q=new Build(),sd=seed;for(const o of I)q.add(new THREE.IcosahedronGeometry(1,3),o.c.clone().multiplyScalar(.5).getHex(),o.p,[0,0,0],o.s.map(x=>x*.86));seed=sd;bg=roughen(q,0,.12,4).geo();bl=foliage(I,330,.17)}
  const f=new Build();for(let k=0;k<11;k++){const a=k*2.4,y=-.6+k*.14,r=Math.sqrt(1-y*y);f.add(ico(.1,1),[0xff5a1f,0xffc02e][k%2],[Math.cos(a)*r*.95,.75+y*.6,Math.sin(a)*r*.95])}const fg=f.geo();
  const spots=[[13,8],[-6,17],[10,-18]].map(([x,z])=>[CAMP.x+x,CAMP.z+z]);for(let i=0;i<400&&spots.length<22;i++){const x=rr(-160,160),z=rr(-155,165);if(dry(x,z,5)&&camp(x,z)>34&&clearOf(x,z,5))spots.push([x,z])}
- for(const[x,z]of spots){const g=new THREE.Group(),m=new THREE.Mesh(bg,nature),fr=new THREE.Mesh(fg,flat);m.castShadow=true;g.add(m,fr);g.position.set(x,height(x,z),z);scene.add(g);addSolid(x,z,.6,g.position.y+1);bushes.push({type:'bush',pos:g.position,fruit:fr,ripe:1})}
+ for(const[x,z]of spots){const g=new THREE.Group(),m=new THREE.Mesh(bg,nature),fr=new THREE.Mesh(fg,flat);m.castShadow=true;g.add(m,fr);if(bl){const l=new THREE.Mesh(bl,leafy);l.receiveShadow=true;g.add(l)}g.position.set(x,height(x,z),z);scene.add(g);addSolid(x,z,.6,g.position.y+1);bushes.push({type:'bush',pos:g.position,fruit:fr,ripe:1})}
  const n=new Build();for(let k=0;k<26;k++){const a=k*.483;n.add(cyl(.04,.05,1,4),k%2?0x8a6a3c:0x6b4f2b,[Math.cos(a)*.62,.12+(k%3)*.09,Math.sin(a)*.62],[1.35,-a+(k%2?.3:-.3),0])}const ng=n.geo();
- for(const s of eggSpots){const g=new THREE.Group(),c=SPECIES_COL(s.kind),e=new Build();e.add(new THREE.SphereGeometry(.34,12,9),0xfff1cf,[0,0,0],[0,0,0],[1,1.35,1]);
+ for(const s of eggSpots){const g=new THREE.Group(),c=SPECIES_COL(s.kind),e=new Build();e.add(new THREE.SphereGeometry(.34,HP?28:12,HP?20:9),0xfff1cf,[0,0,0],[0,0,0],[1,1.35,1]);
   for(let k=0;k<12;k++){const a=k*2.4,y=-.8+k*.145,r=Math.sqrt(1-y*y);e.add(ico(.08,1),c,[Math.cos(a)*r*.31,y*.43,Math.sin(a)*r*.31],[0,0,0],[1,1.2,1])}
   const egg=new THREE.Mesh(e.geo(),flat);egg.position.y=.5;egg.castShadow=true;g.add(new THREE.Mesh(ng,flat),egg);g.position.set(s.x,height(s.x,s.z),s.z);scene.add(g);eggs.push({type:'egg',pos:g.position,mesh:egg,warm:0,...s})}
 }

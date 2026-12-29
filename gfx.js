@@ -82,8 +82,8 @@ function targets(){renderer.getDrawingBufferSize(bufSize);const k=Math.min(GFX.s
 const draw=(m,t)=>{quad.material=m;renderer.setRenderTarget(t);renderer.render(quad,quadCam)};
 function applyTier(){const t=GFX.tier;GFX.scale=LADDER[GFX.rung][1];const pr=fullRatio*(t?1:GFX.scale);if(pr!=pixelRatio){pixelRatio=pr;renderer.setPixelRatio(pr);resize()}const sm=t>1?2048:1024;if(sun.shadow.mapSize.x!=sm){sun.shadow.mapSize.set(sm,sm);sun.shadow.map?.dispose();sun.shadow.map=null}shaftMat.visible=!t;scene.fog.density=B.den*(t?.8:1);U.uDen.value=scene.fog.density;for(const l of GROW)l.g.instanceCount=t>1?l.n:t?l.n*.4|0:l.n*.15|0;P0.uSteps.value=t>1?16:10;P0.uTaps.value=t>1?10:6;lastOK=false;freeTargets();if(!t){renderer.setRenderTarget(null);for(const p of PUSH)p.y=-99}}
 // dinosaurs behind you, and shadows of far ones, are not worth drawing
-const lookV=new V3();
-function cullDinos(){camera.getWorldDirection(lookV);const cp=camera.position;for(const d of dinos){if(d===ride)continue;const x=d.pos.x-cp.x,z=d.pos.z-cp.z,q=Math.hypot(x,z),R=d.len*1.2+4;if(x*lookV.x+z*lookV.z<-R&&q>24+R)d.root.visible=false;
+const lookV=new V3();let lodT=9;
+function cullDinos(){camera.getWorldDirection(lookV);const cp=camera.position;let made=false;const dq=[0,20,34][GFX.tier];for(const d of dinos){if(HP&&(d.bodyHi||!made)){const q=d.distTo(cp.x,cp.z)-(d.body.geometry===d.bodyHi?3:0);if(d.detail(q<dq))made=true}if(d===ride)continue;const x=d.pos.x-cp.x,z=d.pos.z-cp.z,q=Math.hypot(x,z),R=d.len*1.2+4;if(x*lookV.x+z*lookV.z<-R&&q>24+R)d.root.visible=false;
  const s=q<46+R;if(d.casts!==s){d.casts=s;d.root.traverse(o=>{if(o.isMesh){o.userData.cs??=o.castShadow;o.castShadow=s&&o.userData.cs}})}}}
 // ---------- keep the frame rate steady ----------
 // Watches real frame times. When they run over 60 fps' budget it moves one rung down LADDER; if even the last rung does not help (a screen
@@ -100,7 +100,7 @@ function govern(raw){const G=GOV;if(raw>.25||document.hidden){G.a.length=0;G.wai
   if(rungOK(GFX.rung+1))setRung(GFX.rung+(t>.03&&rungOK(GFX.rung+2)?2:1));
  }else{G.from=-1;G.up=false;G.calm+=t*40;if(G.calm>25&&G.tries<2&&rungOK(GFX.rung-1)){G.tries++;setRung(GFX.rung-1);G.up=true}}}
 function renderFrame(dt){
- cullDinos();updateEnv();updateGrow();if(!GFX.tier)return renderer.render(scene,camera);
+ cullDinos();if(HP&&!(lodT=(lodT+1)%10))updateLods(camera.position.x,camera.position.z,[0,.62,1][GFX.tier]);updateEnv();updateGrow();if(!GFX.tier)return renderer.render(scene,camera);
  targets();renderer.setRenderTarget(rtS);renderer.render(scene,camera);
  const inv=P0.uInv.value;nowVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);inv.copy(nowVP).invert();P0.uCam.value.setFromMatrixPosition(camera.matrixWorld);
  const sh=sun.shadow.map;P0.uHasSh.value=sh?1:0;P0.tSh.value=sh?sh.texture:null;P0.uShM.value.copy(sun.shadow.matrix);
