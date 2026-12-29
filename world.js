@@ -13,7 +13,8 @@ const noise=(x,z)=>{x+=OFF;const i=Math.floor(x),j=Math.floor(z),u=ss(0,1,x-i),v
  return lerp(lerp(hash(i,j),hash(i+1,j),u),lerp(hash(i,j+1),hash(i+1,j+1),u),v)};
 
 const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'});
-let pixelRatio=Math.min(devicePixelRatio||1,1.5);
+const fullRatio=Math.min(devicePixelRatio||1,1.5);let pixelRatio=fullRatio;
+if(!/localhost|127\.0/.test(location.hostname)&&'debug'in renderer)renderer.debug.checkShaderErrors=false; // waiting for the compiler's report stalls a frame
 renderer.setPixelRatio(pixelRatio);
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;

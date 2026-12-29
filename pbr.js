@@ -1,10 +1,12 @@
 // Physically based materials with procedural surface detail (scales, bark, rock, leaves). No texture downloads.
-// Graphics level: 0 low (old matte look, no effects), 1 medium, 2 high. "auto" starts from the device and steps down if frames are slow.
-const GFX={want:'auto',tier:2,blur:true};
+// Graphics level: 0 low (old matte look, no effects), 1 medium, 2 high. "auto" (the default) is the full look, and govern() in gfx.js keeps it at 60 fps.
+const GFX={want:'auto',tier:2,blur:true,rung:0};
+// what govern() gives up, in order: sharpness first, then effects. [graphics level, share of full resolution]
+const LADDER=[[2,1],[2,.85],[2,.7],[2,.58],[1,.7],[1,.55],[0,.8],[0,.6]];
 {const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};GFX.want=['0','1','2'].includes(get('walkdino.gfx'))?get('walkdino.gfx'):'auto';
  GFX.blur=get('walkdino.blur')?get('walkdino.blur')=='1':!matchMedia('(prefers-reduced-motion:reduce)').matches;
  if(GFX.want!='auto')GFX.tier=+GFX.want;else{const c=document.createElement('canvas').getContext('webgl2');let n='';if(c){const x=c.getExtension('WEBGL_debug_renderer_info');n=x?String(c.getParameter(x.UNMASKED_RENDERER_WEBGL)):'';if(!c.getExtension('EXT_color_buffer_float')&&!c.getExtension('EXT_color_buffer_half_float'))n='software';c.getExtension('WEBGL_lose_context')?.loseContext()}
-  GFX.tier=!c||/swiftshader|llvmpipe|software|basic render/i.test(n)?0:matchMedia('(pointer:coarse)').matches&&!matchMedia('(pointer:fine)').matches?1:2;const m=get('walkdino.gfxmax');if(m!=null)GFX.tier=Math.min(GFX.tier,+m)}}
+  const m=parseInt(get('walkdino.rung'));GFX.rung=!c||/swiftshader|llvmpipe|software|basic render/i.test(n)?6:m>=0&&m<LADDER.length?m:matchMedia('(pointer:coarse)').matches&&!matchMedia('(pointer:fine)').matches?1:0;GFX.tier=LADDER[GFX.rung][0]}}
 const PBR=GFX.tier>0;
 const HASH=`float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}

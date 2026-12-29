@@ -311,7 +311,7 @@ spawnAll();for(const d of dinos){dub(d);if(S.love[d.key])d.love=S.love[d.key]}fo
 { // a few wild ones are already grazing in view when the page opens
  const n=MAP=='amazon'?3:7,sp=roster.slice().sort(()=>Math.random()-.5);player.yaw=0;for(let i=0;i<n;i++)spawnWild(sp[i],10,34)}
 player.pos.y=height(player.pos.x,player.pos.z);bar();
-let last=performance.now(),slow=0,frames=0,birdT=2,saveT=0;
+let last=performance.now(),frames=0,birdT=2,saveT=0;
 function tick(dt){
  time+=dt;call-=dt;
  if(!paused){if(charge>=0)charge+=dt*1.1;updatePlayer(dt);target=findTarget();if(keys.E&&!ride)interact(dt);else petting=null;keys.E1=0}
@@ -326,7 +326,7 @@ function tick(dt){
 }
 function loop(now){
  requestAnimationFrame(loop);const raw=(now-last)/1000;last=now;const dt=Math.min(raw,.05);frames++;tick(dt);
- if(raw<.25){slow=lerp(slow,raw,.03);if(frames>150&&frames%90==0){if(slow>.028&&gfxDown());else if(slow>.03&&pixelRatio>.65){pixelRatio-=.2;renderer.setPixelRatio(pixelRatio);resize()}else if(slow>.036&&sun.shadow.mapSize.x>1024){sun.shadow.mapSize.set(1024,1024);sun.shadow.map?.dispose();sun.shadow.map=null}}}
+ govern(raw);
  renderFrame(dt);
 }
 wearGlove();guideInit();netInit();$('play').disabled=false;$('play').textContent='Play';requestAnimationFrame(loop);

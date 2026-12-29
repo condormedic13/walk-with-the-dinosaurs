@@ -3,7 +3,7 @@
 const envScene=new THREE.Scene();{const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{...U,uGnd:{value:C(B.ground.grass).lerp(C(B.ground.litter),.4)}},vertexShader:sky.material.vertexShader,
  fragmentShader:`varying vec3 d;uniform vec3 uSun,uTop,uHor,uGlow,uGnd;uniform float uNight;void main(){vec3 v=normalize(d);float y=v.y;vec3 c=mix(uHor,uTop,pow(max(y,0.),.55));c+=uGlow*pow(max(dot(v,uSun),0.),6.)*.5;c=mix(uGnd*dot(uHor,vec3(.33))*.55,c,smoothstep(-.12,.06,y));gl_FragColor=vec4(c*(.66+uNight*.8),1.);}`});envScene.add(new THREE.Mesh(sky.geometry,m))}
 let pmrem=null,envRT=null,envPhase=-1;
-function updateEnv(){if(!PBR||Math.abs(dayPhase-envPhase)<.012)return;envPhase=dayPhase;pmrem??=new THREE.PMREMGenerator(renderer);const n=pmrem.fromScene(envScene,0,1,1000);scene.environment=n.texture;envRT?.dispose();envRT=n}
+function updateEnv(){if(!PBR||Math.abs(dayPhase-envPhase)<.02)return;envPhase=dayPhase;pmrem??=new THREE.PMREMGenerator(renderer);const n=pmrem.fromScene(envScene,0,1,1000);scene.environment=n.texture;envRT?.dispose();envRT=n}
 
 // ---------- procedural instancing ----------
 // Every blade has one fixed random number. The vertex shader wraps it around the camera, reads the ground height there and
@@ -12,25 +12,26 @@ const GROW=[],PUSH=Array.from({length:8},()=>new THREE.Vector4(0,-99,0,1));
 if(PBR){
  const hx=new THREE.DataTexture(HG,CELLS+1,CELLS+1,THREE.RedFormat,THREE.FloatType);hx.needsUpdate=true;
  const cover={amazon:1,desert:.16,snow:.1,redwood:.62,plains:1,volcano:.34}[MAP],tint=B.tint?C(B.tint):C(0xffffff),mixc=h=>C(h).multiply(tint).lerp(C(B.ground.grass),MAP=='volcano'?.55:.25);
- const layer=(geo,n,tile,inner,o)=>{const g=new THREE.InstancedBufferGeometry();for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);if(geo.index)g.setIndex(geo.index);const a=new Float32Array(n*4);for(let i=0;i<n*4;i++)a[i]=Math.random();g.setAttribute('aO',new THREE.InstancedBufferAttribute(a,4));g.instanceCount=n;
+ const NC=8,layer=(geo,n,tile,inner,o)=>{const cs=tile/NC;n=Math.round(n/NC/NC);const g=new THREE.InstancedBufferGeometry();for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);if(geo.index)g.setIndex(geo.index);const a=new Float32Array(n*4);for(let i=0;i<n*4;i++)a[i]=Math.random();g.setAttribute('aO',new THREE.InstancedBufferAttribute(a,4));g.instanceCount=n;
   const m=new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:o.rough,flatShading:!!o.stone}),u={uT:U.uT,uSunW:U.uSun,uSunC:U.uSunC,uH:{value:hx},uTile:{value:tile},uIn:{value:inner},uCov:{value:o.cover},uSize:{value:new THREE.Vector2(...o.size)},uA:{value:o.a},uB:{value:o.b},uPush:{value:PUSH},uCamp:{value:new THREE.Vector2(CAMP.x,CAMP.z)}};
-  m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader=`attribute vec4 aO;uniform sampler2D uH;uniform float uT,uTile,uIn,uCov;uniform vec2 uSize,uCamp;uniform vec3 uA,uB;uniform vec4 uPush[8];varying vec3 vTint;varying float vUp;
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader=`#define CS ${cs.toFixed(6)}
+attribute vec4 aO;uniform sampler2D uH;uniform float uT,uTile,uIn,uCov;uniform vec2 uSize,uCamp;uniform vec3 uA,uB;uniform vec4 uPush[8];varying vec3 vTint;varying float vUp;
 float hg(vec2 w){vec2 f=clamp((w+${HALF}.)/${STEP.toFixed(6)},0.,${CELLS-.001});ivec2 i=ivec2(f);f-=vec2(i);float a=texelFetch(uH,i,0).r,b=texelFetch(uH,i+ivec2(1,0),0).r,c=texelFetch(uH,i+ivec2(0,1),0).r,d=texelFetch(uH,i+ivec2(1,1),0).r;return f.x+f.y<1.?a+(b-a)*f.x+(c-a)*f.y:d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);}
 float hh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float vv(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}
-`+s.vertexShader.replace('#include <beginnormal_vertex>',`vec2 w=cameraPosition.xz+mod(aO.xy*uTile-cameraPosition.xz+.5*uTile,uTile)-.5*uTile;float gy=hg(w),dist=distance(w,cameraPosition.xz)/uTile;
+`+s.vertexShader.replace('#include <beginnormal_vertex>',`vec2 base=modelMatrix[3].xz,cell=floor(base/CS+.5);vec4 aR=fract(aO+vec4(hh(cell+3.7),hh(cell+11.3),hh(cell+29.1),hh(cell+47.9)));vec2 w=base+aR.xy*CS;float gy=hg(w),dist=distance(w,cameraPosition.xz)/uTile;
 vec2 sl=vec2(hg(w+vec2(.7,0.))-gy,hg(w+vec2(0.,.7))-gy)/.7;vec3 up=normalize(vec3(-sl.x,1.,-sl.y));
-float patch_=vv(w*.13)*.7+vv(w*.5)*.3,grow=step(aO.z,uCov*smoothstep(.18,.5,patch_))*smoothstep(.55,1.1,gy+aO.w*.3)*(1.-smoothstep(.9,1.5,length(sl)))*(1.-smoothstep(.36,.5,dist))*smoothstep(uIn-.06,uIn+.02,dist)*step(max(abs(w.x),abs(w.y)),${HALF-4}.);
+float patch_=vv(w*.13)*.7+vv(w*.5)*.3,grow=step(aO.z,uCov*smoothstep(.18,.5,patch_))*smoothstep(.55,1.1,gy+aO.w*.3)*(1.-smoothstep(.9,1.5,length(sl)))*(1.-smoothstep(.31,.43,dist))*smoothstep(uIn-.06,uIn+.02,dist)*step(max(abs(w.x),abs(w.y)),${HALF-4}.);
 float sz=mix(uSize.x,uSize.y,aO.w*aO.w*.6+patch_*.4)*grow,ya=aO.z*97.;mat2 ro=mat2(cos(ya),sin(ya),-sin(ya),cos(ya));
 vec3 objectNormal=${o.stone?'normal;objectNormal.xz=ro*objectNormal.xz':'normalize(up+vec3(ro*vec2(position.x*3.,.35),0.).xzy*.8)'};`)
    .replace('#include <begin_vertex>',`vec3 transformed=position*sz;transformed.xz=ro*transformed.xz;float hy=position.y;vUp=clamp(hy,0.,1.);
 ${o.stone?'transformed.y-=sz*.12;':`float gust=vv(w*.09+uT*.55)*1.5-.35;vec2 bend=vec2(.8,.55)*(gust*.3+sin(uT*2.6+w.x*1.7+w.y)*.05)*hy*hy*sz;
 for(int i=0;i<8;i++){vec2 e=w-uPush[i].xz;float q=length(e),r=uPush[i].w;if(q<r&&abs(gy-uPush[i].y)<3.)bend+=e/(q+.05)*(1.-q/r)*hy*sz*.9;}
 transformed.xz+=bend;transformed.y-=min(dot(bend,bend)/(sz+.001),hy*sz*.7);`}
-transformed+=vec3(w.x,gy,w.y);vTint=mix(uA,uB,clamp(aO.w*.6+patch_*.6-.1,0.,1.))*(.8+.4*aO.z/max(uCov,.05));`);
+transformed+=vec3(w.x-base.x,gy,w.y-base.y);vTint=mix(uA,uB,clamp(aO.w*.6+patch_*.6-.1,0.,1.))*(.8+.4*aO.z/max(uCov,.05));`);
    s.fragmentShader='uniform vec3 uSunW,uSunC;varying vec3 vTint;varying float vUp;\n'+s.fragmentShader.replace('#include <color_fragment>',`diffuseColor.rgb=vTint*${o.stone?'1.':'mix(.38,1.12,vUp)'};`)
    .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n'+(o.stone?'':'normal*=faceDirection;')) // blades are lit from above on both sides
    .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+(o.stone?'':`vec3 Lv=normalize((viewMatrix*vec4(uSunW,0.)).xyz);reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.05,1.15,.5)*uSunC*pow(max(dot(-normalize(vViewPosition),Lv),0.),4.)*vUp*.2;`))};
-  m.customProgramCacheKey=()=>'grow'+(o.stone?1:0);const q=new THREE.Mesh(g,m);q.frustumCulled=false;q.receiveShadow=true;scene.add(q);GROW.push({g,n});return q};
+  m.customProgramCacheKey=()=>'grow'+(o.stone?1:0);g.boundingSphere=new THREE.Sphere(new V3(cs/2,8,cs/2),cs*.75+18);const cells=[];for(let i=0;i<NC*NC;i++){const q=new THREE.Mesh(g,m);q.receiveShadow=true;q.matrixAutoUpdate=false;scene.add(q);cells.push(q)}GROW.push({g,n,cs,tile,cells,inner:inner<0?0:(inner-.06)*tile});return cells};
  const tuft=(blades,seg,w)=>{const v=[],ix=[];for(let b=0;b<blades;b++){const a=b*2.4,r=.1*Math.sqrt(b),cx=Math.cos(a)*r,cz=Math.sin(a)*r,h=1-.16*(b%3),lx=Math.cos(a+.6)*.34,lz=Math.sin(a+.6)*.34,px=Math.cos(a+2.1),pz=Math.sin(a+2.1),o=v.length/3;for(let i=0;i<=seg;i++){const t=i/seg,k=w*(1-t*t)*(i==seg?0:1);for(const s of i==seg?[0]:[-1,1])v.push(cx+lx*t*t+px*k*s,h*t,cz+lz*t*t+pz*k*s)}for(let i=0;i<seg;i++){const p=o+i*2;i==seg-1?ix.push(p,p+1,p+2):ix.push(p,p+1,p+2,p+1,p+3,p+2)}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(v.map((_,i)=>i%3==1?1:0),3));g.setIndex(ix);return g};
  const tall=MAP=='plains'?1.9:1,ga=mixc(0x47741f),gb=mixc(0x86a838);
@@ -38,7 +39,10 @@ transformed+=vec3(w.x,gy,w.y);vTint=mix(uA,uB,clamp(aO.w*.6+patch_*.6-.1,0.,1.))
  layer(tuft(4,2,.075),26000,130,.13,{cover:cover*.9,size:[.24*tall,.6*tall],a:ga,b:gb,rough:.9});
  const st=new THREE.IcosahedronGeometry(1,0);st.scale(1,.55,.8);layer(st,2600,60,-1,{cover:.5,size:[.02,.13],a:C(B.ground.rock).multiplyScalar(.8),b:C(B.ground.sand),rough:.85,stone:1});
 }
-function updateGrow(){if(!PBR||!GFX.tier)return;let i=0;PUSH[i++].set(player.pos.x,player.pos.y,player.pos.z,ride?.01:.75);const near=dinos.filter(d=>d.alt<=0&&d.root.visible).sort((a,b)=>a.distTo(camera.position.x,camera.position.z)-b.distTo(camera.position.x,camera.position.z));for(const d of near){if(i>7)break;PUSH[i++].set(d.pos.x,d.pos.y,d.pos.z,Math.max(.5,d.r*1.35))}while(i<8)PUSH[i++].y=-99}
+// each layer is an 8 x 8 board of cells that leapfrogs along with the camera; cells out of view are never drawn
+function placeGrow(){const cx=camera.position.x,cz=camera.position.z;for(const l of GROW){const s=l.cs,n=Math.sqrt(l.cells.length),bx=Math.round(cx/s)-n/2,bz=Math.round(cz/s)-n/2;l.cells.forEach((q,k)=>{const X=(bx+k%n)*s,Z=(bz+(k/n|0))*s,dx=Math.max(X-cx,0,cx-X-s),dz=Math.max(Z-cz,0,cz-Z-s),near=Math.hypot(dx,dz),far=Math.hypot(Math.max(Math.abs(X-cx),Math.abs(X+s-cx)),Math.max(Math.abs(Z-cz),Math.abs(Z+s-cz)));
+ q.visible=near<l.tile*.43&&far>l.inner;if(q.userData.X!==X||q.userData.Z!==Z){q.userData.X=X;q.userData.Z=Z;q.matrix.makeTranslation(X,0,Z);q.matrixWorldNeedsUpdate=true;q.geometry.boundingSphere.center.y=8}const c=height(clamp(X+s/2,-HALF+1,HALF-1),clamp(Z+s/2,-HALF+1,HALF-1));if(Math.abs(c-8)>16+s*.4)q.frustumCulled=false;else q.frustumCulled=true})}}
+function updateGrow(){if(!PBR)return;placeGrow();if(!GFX.tier)return;let i=0;PUSH[i++].set(player.pos.x,player.pos.y,player.pos.z,ride?.01:.75);const near=dinos.filter(d=>d.alt<=0&&d.root.visible).sort((a,b)=>a.distTo(camera.position.x,camera.position.z)-b.distTo(camera.position.x,camera.position.z));for(const d of near){if(i>7)break;PUSH[i++].set(d.pos.x,d.pos.y,d.pos.z,Math.max(.5,d.r*1.35))}while(i<8)PUSH[i++].y=-99}
 
 // ---------- effects after the scene is drawn ----------
 // colour grade per map: g = overall tint, s = shadow tint, h = highlight tint, sat, con
@@ -58,7 +62,7 @@ float lit=1.;if(uHasSh>.5){vec4 e=uShM*vec4(p,1.);vec3 k=e.xyz/e.w;float b=smoot
 float a=exp(-s*dt);sum+=tr*(1.-a)*(uSunC*ph*lit+mix(uFog,uHor,.3)*.34);tr*=a;}gl_FragColor=vec4(sum,tr);}`);
 // put the half-size fog back over the full-size picture without bleeding across edges
 const mixM=pass(DEP+`varying vec2 v;uniform sampler2D tCol,tFog;uniform vec2 uPx;void main(){vec3 c=texture2D(tCol,v).rgb;float z=lin(texture2D(tDep,v).r);vec4 f=vec4(0.);float w=0.;
-for(int y=-1;y<3;y++)for(int x=-1;x<3;x++){vec2 u=v+(vec2(x,y)-.5)*uPx*2.;float k=1./(.02+abs(lin(texture2D(tDep,u).r)-z)/z);f+=texture2D(tFog,u)*k;w+=k;}f/=w;gl_FragColor=vec4(min(c,vec3(60.))*f.a+f.rgb,1.);}`);
+for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 u=v+vec2(x,y)*uPx*2.;float k=1./(.02+abs(lin(texture2D(tDep,u).r)-z)/z);f+=texture2D(tFog,u)*k;w+=k;}f/=w;gl_FragColor=vec4(min(c,vec3(60.))*f.a+f.rgb,1.);}`);
 // motion blur: where was this point on the last frame? smear along that path. Hands and your mount stay sharp.
 const endM=pass(DEP+`varying vec2 v;uniform sampler2D tCol;uniform mat4 uInv,uPrev;uniform vec3 uG,uS,uHi;uniform vec2 uSC,uPx;uniform float uBlur,uNearZ,uNight,uDusk,uTaps;
 void main(){float z=texture2D(tDep,v).r;vec3 c=texture2D(tCol,v).rgb;
@@ -72,21 +76,38 @@ y=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(y),c,uSC.x*(1.-uNight*.22));c=mix(c,
 vec2 e=v-.5;c*=1.-dot(e,e)*.42;c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;gl_FragColor=vec4(clamp(c,0.,1.),1.);}`);
 let rtS=null,rtF=null,rtM=null;const lastVP=new THREE.Matrix4(),nowVP=new THREE.Matrix4(),lastCam=new V3(),bufSize=new THREE.Vector2();let lastOK=false;
 function freeTargets(){for(const r of[rtS,rtF,rtM])if(r){r.depthTexture?.dispose();r.dispose()}rtS=rtF=rtM=null}
-function targets(){renderer.getDrawingBufferSize(bufSize);const w=bufSize.x,h=bufSize.y;if(rtS&&rtS.width==w&&rtS.height==h)return;freeTargets();const o={type:THREE.HalfFloatType,generateMipmaps:false};
+function targets(){renderer.getDrawingBufferSize(bufSize);const k=Math.min(GFX.scale,Math.sqrt((GFX.tier>1?2.3e6:1.5e6)/(bufSize.x*bufSize.y))),w=Math.max(2,Math.round(bufSize.x*k)),h=Math.max(2,Math.round(bufSize.y*k));if(rtS&&rtS.width==w&&rtS.height==h)return;freeTargets();const o={type:THREE.HalfFloatType,generateMipmaps:false};
  rtS=new THREE.WebGLRenderTarget(w,h,{...o,samples:GFX.tier>1?4:2,depthTexture:new THREE.DepthTexture(w,h,THREE.UnsignedIntType)});rtM=new THREE.WebGLRenderTarget(w,h,{...o,depthBuffer:false});rtF=new THREE.WebGLRenderTarget(Math.ceil(w/2),Math.ceil(h/2),{...o,depthBuffer:false,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
  P0.tDep.value=rtS.depthTexture;P0.uPx.value.set(1/w,1/h)}
 const draw=(m,t)=>{quad.material=m;renderer.setRenderTarget(t);renderer.render(quad,quadCam)};
-function applyTier(){const t=GFX.tier;shaftMat.visible=!t;scene.fog.density=B.den*(t?.8:1);U.uDen.value=scene.fog.density;for(const l of GROW)l.g.instanceCount=t>1?l.n:t?l.n*.4|0:l.n*.15|0;P0.uSteps.value=t>1?22:13;P0.uTaps.value=t>1?10:6;lastOK=false;freeTargets();if(!t){renderer.setRenderTarget(null);for(const p of PUSH)p.y=-99}}
-// called when frames are slow; returns true when it had something to turn down
-function gfxDown(){if(GFX.want!='auto'||GFX.tier<1)return false;GFX.tier--;try{localStorage.setItem('walkdino.gfxmax',GFX.tier)}catch(e){}applyTier();return true}
+function applyTier(){const t=GFX.tier;GFX.scale=LADDER[GFX.rung][1];const pr=fullRatio*(t?1:GFX.scale);if(pr!=pixelRatio){pixelRatio=pr;renderer.setPixelRatio(pr);resize()}const sm=t>1?2048:1024;if(sun.shadow.mapSize.x!=sm){sun.shadow.mapSize.set(sm,sm);sun.shadow.map?.dispose();sun.shadow.map=null}shaftMat.visible=!t;scene.fog.density=B.den*(t?.8:1);U.uDen.value=scene.fog.density;for(const l of GROW)l.g.instanceCount=t>1?l.n:t?l.n*.4|0:l.n*.15|0;P0.uSteps.value=t>1?16:10;P0.uTaps.value=t>1?10:6;lastOK=false;freeTargets();if(!t){renderer.setRenderTarget(null);for(const p of PUSH)p.y=-99}}
+// dinosaurs behind you, and shadows of far ones, are not worth drawing
+const lookV=new V3();
+function cullDinos(){camera.getWorldDirection(lookV);const cp=camera.position;for(const d of dinos){if(d===ride)continue;const x=d.pos.x-cp.x,z=d.pos.z-cp.z,q=Math.hypot(x,z),R=d.len*1.2+4;if(x*lookV.x+z*lookV.z<-R&&q>24+R)d.root.visible=false;
+ const s=q<46+R;if(d.casts!==s){d.casts=s;d.root.traverse(o=>{if(o.isMesh){o.userData.cs??=o.castShadow;o.castShadow=s&&o.userData.cs}})}}}
+// ---------- keep the frame rate steady ----------
+// Watches real frame times. When they run over 60 fps' budget it moves one rung down LADDER; if even the last rung does not help (a screen
+// locked to 30 fps, a busy processor) it goes back, because the picture was not the problem. After a long calm spell it tries one rung up.
+const GOV={a:[],wait:2,calm:0,tries:0,base:0,from:-1,off:false,fresh(){this.a.length=0;this.wait=2;this.calm=0;this.tries=0;this.from=-1;this.off=false}};
+const rungOK=r=>r>=0&&r<LADDER.length&&(GFX.want=='auto'?PBR||LADDER[r][0]==0:LADDER[r][0]==GFX.tier);
+function setRung(r){GFX.rung=r;GFX.tier=LADDER[r][0];applyTier();GOV.a.length=0;GOV.wait=.5;GOV.calm=0;if(GFX.want=='auto')try{localStorage.setItem('walkdino.rung',r)}catch(e){}}
+function govern(raw){const G=GOV;if(raw>.25||document.hidden){G.a.length=0;G.wait=Math.max(G.wait,.6);return}if((G.wait-=raw)>0||G.off)return;G.a.push(raw);if(G.a.length<40)return;
+ const s=G.a.sort((x,y)=>x-y),t=s.slice(4,36).reduce((x,y)=>x+y)/32;G.a=[]; // ignore the odd hiccup
+ if(t>.0185){G.calm=0;
+  if(G.from<0){G.from=GFX.rung;G.base=t}
+  else if(!rungOK(GFX.rung+1)&&t>G.base*.93){const r=G.from;G.off=true;setRung(r);return}
+  if(G.up){G.up=false;G.tries=9}
+  if(rungOK(GFX.rung+1))setRung(GFX.rung+(t>.03&&rungOK(GFX.rung+2)?2:1));
+ }else{G.from=-1;G.up=false;G.calm+=t*40;if(G.calm>25&&G.tries<2&&rungOK(GFX.rung-1)){G.tries++;setRung(GFX.rung-1);G.up=true}}}
 function renderFrame(dt){
- updateEnv();updateGrow();if(!GFX.tier)return renderer.render(scene,camera);
+ cullDinos();updateEnv();updateGrow();if(!GFX.tier)return renderer.render(scene,camera);
  targets();renderer.setRenderTarget(rtS);renderer.render(scene,camera);
  const inv=P0.uInv.value;nowVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);inv.copy(nowVP).invert();P0.uCam.value.setFromMatrixPosition(camera.matrixWorld);
  const sh=sun.shadow.map;P0.uHasSh.value=sh?1:0;P0.tSh.value=sh?sh.texture:null;P0.uShM.value.copy(sun.shadow.matrix);
  const a=dayPhase*Math.PI*2,el=Math.sin(a)*.72+.26,dusk=Math.exp(-((el/.24)**2));P0.uDusk.value=dusk;P0.uMist.value=.0105*GRADE.fog*(1+dusk*.9+nightAmt*.3);
  const jump=!lastOK||lastCam.distanceToSquared(P0.uCam.value)>9;P0.uPrev.value.copy(jump?nowVP:lastVP);P0.uBlur.value=GFX.blur&&!jump&&dt>0?Math.min(.55,.55*.0167/dt+.12):0;P0.uNearZ.value=ride?3+ride.r*1.6:1.4;lastVP.copy(nowVP);lastCam.copy(P0.uCam.value);lastOK=true;
  draw(fogM,rtF);P0.tCol.value=rtS.texture;P0.tFog.value=rtF.texture;draw(mixM,rtM);P0.tCol.value=rtM.texture;draw(endM,null)}
+if(GFX.want!='auto')GFX.rung=LADDER.findIndex(l=>l[0]==GFX.tier);
 {const q=$('gq'),b=$('gblur');q.value=GFX.want;b.checked=GFX.blur;b.onchange=()=>{GFX.blur=b.checked;try{localStorage.setItem('walkdino.blur',b.checked?1:0)}catch(e){}};
- q.onchange=()=>{const v=q.value;try{localStorage.setItem('walkdino.gfx',v);localStorage.removeItem('walkdino.gfxmax')}catch(e){}GFX.want=v;if(v=='auto'||PBR!=(+v>0)){save();location.reload();return}GFX.tier=+v;applyTier()}}
+ q.onchange=()=>{const v=q.value;try{localStorage.setItem('walkdino.gfx',v);localStorage.removeItem('walkdino.rung')}catch(e){}GFX.want=v;if(v=='auto'||PBR!=(+v>0)){save();location.reload();return}GFX.tier=+v;GFX.rung=LADDER.findIndex(l=>l[0]==+v);GOV.fresh();applyTier()}}
 applyTier();
