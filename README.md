@@ -19,4 +19,5 @@ npx serve .
 - 3D drawing by [three.js](https://threejs.org).
 - Multiplayer uses [PeerJS](https://peerjs.com) (MIT) to connect players directly to each other.
 - When two networks cannot connect directly, `api/relay.js` passes the messages along as a Vercel Function.
+- Sky, clouds, 72-wave water, bloom and film look follow the author's own [Valley flight](https://github.com/condormedic13/valley-flight); they live in `air.js`.
 - Graphics: `pbr.js` holds the physically based materials; `gfx.js` holds instanced grass, volumetric fog, motion blur and colour grading. Quality steps down by itself on slow devices.

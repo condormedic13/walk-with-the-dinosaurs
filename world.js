@@ -73,6 +73,7 @@ const U={uT:{value:0},uSun:{value:new V3(0,1,0)},uTop:{value:C(0)},uHor:{value:C
 const NOISE=`float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}`;
 const TAIL='\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
+let waterMesh;
 const sky=new THREE.Mesh(new THREE.SphereGeometry(480,32,20),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:U,
  vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:NOISE+`varying vec3 d;uniform vec3 uSun,uTop,uHor,uGlow;uniform float uT,uNight;void main(){vec3 v=normalize(d);float y=max(v.y,0.);
@@ -92,7 +93,7 @@ sky.renderOrder=-1;sky.frustumCulled=false;scene.add(sky);
  col=mix(col,mix(uHor,uTop,clamp(r.y,0.,1.)),.12+f*.75);col+=uGlow*pow(max(dot(r,uSun),0.),140.)*2.5;
  float foam=smoothstep(.38,.0,vd+sin(uT*1.1+w.x*.5+w.z*.7)*.1)*smoothstep(.35,.7,vn(w.xz*2.+uT*.3));col=mix(col,vec3(1.)*(.2+lit),foam*.7);
  float al=mix(.55,.93,smoothstep(0.,1.6,vd));float D=length(cameraPosition-w)*uDen;float fo=1.-exp(-D*D);gl_FragColor=vec4(mix(col,uFog,fo),max(al,fo));${TAIL}}`}));
- scene.add(w);
+ scene.add(w);waterMesh=w;
  const fx=riverX(FALLZ),wf=new THREE.Mesh(new THREE.PlaneGeometry(17,30,20,20),new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,uniforms:U,
  vertexShader:'varying vec2 u;varying vec3 w;void main(){u=uv;vec3 q=position;q.z+=pow(1.-uv.y,.6)*4.+sin(uv.x*9.)*.35;vec4 p=modelMatrix*vec4(q,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
  fragmentShader:NOISE+`varying vec2 u;varying vec3 w;uniform vec3 uHor,uFog;uniform float uT,uDen;void main(){float n=vn(vec2(u.x*26.,u.y*5.+uT*2.6))*.6+vn(vec2(u.x*60.,u.y*9.+uT*4.))*.4;
@@ -114,7 +115,8 @@ function updateSky(dt,focus){
  mix(U.uTop.value,0);mix(U.uHor.value,1);mix(U.uGlow.value,2);mix(scene.fog.color,3);U.uNight.value=nightAmt;
  const moon=el<-.05;U.uSun.value.set(Math.cos(a)*.85,moon?.65:Math.max(el,.07),-.42).normalize();
  sun.color.copy(U.uGlow.value).lerp(tmpC.set(0xffffff),moon?0:.45);sun.intensity=moon?.9*ss(-.05,-.2,el):3.1*ss(-.05,.25,el);
- hemi.color.copy(U.uHor.value).lerp(tmpC.set(0xffffff),.3);hemi.intensity=(1.5+nightAmt*1.4)*(PBR?.42:1);U.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity);
+ hemi.color.copy(U.uHor.value).lerp(tmpC.set(0xffffff),.3);hemi.intensity=(1.5+nightAmt*1.4)*(PBR?.42:1);if(AIR){const k=ss(-.05,.2,el);AIR.through(Math.max(U.uSun.value.y,.045),sun.color);if(moon)sun.color.setRGB(.55,.7,1);sun.intensity=moon?.5*ss(-.05,-.2,el):3.7*ss(-.05,.1,el);hemi.intensity=.16+nightAmt*.5;AIR.S.uDay.value=k;AIR.S.uSC.value.copy(sun.color).multiplyScalar(sun.intensity)}
+ U.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity);
  const q=48/1024;sun.target.position.set(Math.round(focus.x/q)*q,focus.y,Math.round(focus.z/q)*q);
  sun.position.copy(U.uSun.value).multiplyScalar(120).add(sun.target.position);
  sky.position.copy(camera.position);U.uT.value+=dt;
@@ -160,9 +162,20 @@ function foliage(blobs,per,size){const v=[],c=[],nn=[],d=new V3(),t=new V3(),w=n
 function pinnate(b,len,w,droop,yaw,tilt,cols,o,pairs,wide=.5){const ca=Math.cos(yaw),sa=Math.sin(yaw),P=(t,k=0,up=0)=>{const r=len*t*Math.cos(tilt)*(1-.12*t),y=len*t*Math.sin(tilt)-droop*t*t;return[o[0]+ca*r-sa*k,o[1]+y+up,o[2]+sa*r+ca*k]},K=cols.map(x=>C(x)),st=K[0].clone().multiplyScalar(.6),e=w*.035+.004;
  for(let i=0;i<6;i++){const a=i/6,z=(i+1)/6;b.quad(P(a,-e*(1-a)),P(z,-e*(1-z)-.001),P(z,e*(1-z)+.001),P(a,e*(1-a)),st)}
  for(let i=0;i<pairs;i++){const t=.1+.9*i/pairs,k=w*Math.sin(Math.PI*Math.min(.12+t*.86,1)),g=wide/pairs;for(const s of[-1,1]){const c=K[(i+(s>0?1:0))%K.length].clone().multiplyScalar(.8+h1()*.4);b.tri(P(t-g*.5,0,.004),P(t+g+k/len*.45,k*s,-k*.32),P(t+g*.7,0,.004),c)}}return b}
+// cards with pictures of leaves on them; plain coloured triangles can be mixed in
+const cardM=HP?cardMat():null;
+class Cards{constructor(){this.v=[];this.n=[];this.c=[];this.u=[]}
+ card(a,b,w,N,c,kind,k0=1){const[u0,v0,u1,v1]=CARD[kind],P=[[a,-1,u0,v0,k0],[b,-1,u1,v0,1],[b,1,u1,v1,1],[a,1,u0,v1,k0]];for(const i of[0,1,2,0,2,3]){const[o,s,x,y,k]=P[i];this.v.push(o[0]+w[0]*s,o[1]+w[1]*s,o[2]+w[2]*s);this.n.push(N[0],N[1],N[2]);this.u.push(x,y);this.c.push(c.r*k,c.g*k,c.b*k)}}
+ raw(v,c,k=1){const N=creaseNormals(v);for(let i=0;i<v.length;i+=3){this.v.push(v[i],v[i+1],v[i+2]);this.n.push(N[i],N[i+1],N[i+2]);this.c.push(c[i]*k,c[i+1]*k,c[i+2]*k);this.u.push(.75,.25)}return this}
+ // a crown: clusters of leaves facing outwards, tilted at random, around a dark core
+ crown(blobs,per,size,core){blobs.forEach((B,bi)=>{if(core){const b=new Build(),sd=seed;b.add(new THREE.IcosahedronGeometry(1,core),B.c.clone().multiplyScalar(.3).getHex(),B.p,[0,0,0],B.s.map(x=>x*.7));seed=sd;this.raw(b.v,b.c)}
+  for(let i=0;i<per;i++){const y=1-2*(i+.5)/per,r=Math.sqrt(1-y*y),a=i*2.39996+bi,R=.72+.3*h1(),d=[Math.cos(a)*r,y,Math.sin(a)*r],p=d.map((q,j)=>B.p[j]+q*B.s[j]*R);if(blobs.some((o,j)=>j!=bi&&((p[0]-o.p[0])/o.s[0])**2+((p[1]-o.p[1])/o.s[1])**2+((p[2]-o.p[2])/o.s[2])**2<.45))continue;
+   const e=new V3(d[0]/B.s[0],d[1]/B.s[1],d[2]/B.s[2]).normalize(),N=[e.x,e.y*.8+.35,e.z],q=size*(.75+.5*h1());e.x+=(h1()-.5)*1.5;e.y+=(h1()-.5)*1.5;e.z+=(h1()-.5)*1.5;e.normalize();const A=h1()*6.28,x=new V3(Math.cos(A),.3,Math.sin(A)).cross(e).normalize(),t=e.clone().cross(x),L=Math.hypot(...N);
+   this.card(p.map((o,j)=>o-t.getComponent(j)*q),p.map((o,j)=>o+t.getComponent(j)*q),[x.x*q,x.y*q,x.z*q],N.map(o=>o/L),B.c.clone().multiplyScalar((.75+.5*h1())*(.62+.5*(d[1]*.5+.5))*(R-.72+.85)),'leaf')}});return this}
+ geo(){const g=new THREE.BufferGeometry();for(const[k,a,m]of[['position',this.v,3],['normal',this.n,3],['color',this.c,3],['uv',this.u,2]])g.setAttribute(k,new THREE.Float32BufferAttribute(a,m));return g}}
 // near an instance its detailed version is drawn; farther away the simple one takes over
 const LODS=[];
-function scatterLod(lo,hi,list,R){if(!list.length)return;const refs=lo.map(([g,m,sh])=>scatter(g,m,list,sh));if(!HP)return;const cap=48,parts=hi.map(([g,m,from,sh])=>{const q=new THREE.InstancedMesh(g,m,cap);q.setColorAt(0,C(0xffffff));q.count=0;q.castShadow=sh;q.receiveShadow=true;q.frustumCulled=false;scene.add(q);return{q,from}});LODS.push({list,refs,parts,R,near:new Map(),cap})}
+function scatterLod(lo,hi,list,R){if(!list.length)return;const refs=lo.map(([g,m,sh,extra])=>{const sd=seed,r=scatter(g,m,list,sh);if(extra)seed=sd;return r});if(!HP)return;const cap=48,parts=hi.map(([g,m,from,sh])=>{const q=new THREE.InstancedMesh(g,m,cap);q.setColorAt(0,C(0xffffff));q.count=0;q.castShadow=sh;q.receiveShadow=true;q.frustumCulled=false;scene.add(q);return{q,from}});LODS.push({list,refs,parts,R,near:new Map(),cap})}
 {const M=new THREE.Matrix4(),Z=new THREE.Matrix4().makeScale(1e-5,1e-5,1e-5),c=C(0);
  var updateLods=(cx,cz,k)=>{for(const L of LODS){const R=L.R*k,now=[];L.list.forEach((o,i)=>{const d=Math.hypot(o.x-cx,o.z-cz);if(d<(L.near.has(i)?R*1.12:R))now.push([d,i])});if(now.length>L.cap){now.sort((a,b)=>a[0]-b[0]);now.length=L.cap}
   if(now.length==L.near.size&&now.every(([,i])=>L.near.has(i)))continue;const old=L.near,near=L.near=new Map();
@@ -232,18 +245,21 @@ const pickTree=()=>{let r=rnd();for(const k in B.trees)if(k!='n'&&(r-=B.trees[k]
   const T=new Build(),bc=C(bark),fin=th=>{let q=0;for(let k=0;k<5;k++)q=Math.max(q,Math.cos(th-k*1.257-v));return Math.pow(Math.max(q,0),42)};
   wall(T,72,30,(th,f)=>{const y=-.5+(H+.6)*f*f*.6+(H+.6)*f*.4,r=lerp(.86,.4,clamp(y/H,0,1))*(1+.1*(noise(Math.cos(th)*3.5+y*.12,Math.sin(th)*3.5+7)-.5)+.05*Math.sin(th*9+y*.4)),B=lerp(2.15,.3,Math.pow(clamp((y+.4)/5,0,1),.62)),q=fin(th),R=Math.max(r,B*q);return[Math.cos(th)*R,y,Math.sin(th)*R]},p=>bc.clone().multiplyScalar(.78+.4*n3d(p[0],p[1]*.35,p[2],2.6)));
   for(let k=0;k<7;k++){const a=k*.9+v,c=Math.cos(a),z=Math.sin(a),e=k%2?3.6:4.6;tube(T,[[c*.1,H-3.4,z*.1,.3],[c*1.2,H-1.9,z*1.2,.24],[c*2.6,H-.5,z*2.6,.16],[c*e,H+.6,z*e,.07]],bark,10,4,1)}
-  const I=new Build();LOW=true;const keep=seed;for(const b of blobs)I.add(new THREE.IcosahedronGeometry(1,3),b.c.clone().multiplyScalar(.5).getHex(),b.p,[0,0,0],b.s.map(x=>x*.86));seed=keep;LOW=false;roughen(I,0,.55,.9);
+  
   const Vn=new Build();Vn.v=l.v.slice(vine);Vn.c=l.c.slice(vine);
-  return[lo,[T.geo(),I.geo(),foliage(blobs,560,.62),Vn.geo()]]};
- for(const v of[0,1]){const L=trees.filter(o=>o.kind==(v?'b':'a'));if(!L.length)continue;const[[t,l],h]=kapok(v);scatterLod([[t,nature,true],[l,nature,true]],h&&[[h[0],nature,0,true],[h[1],nature,1,true],[h[2],leafy,1,false],[h[3],nature,1,false]],L,52);L.forEach(o=>addSolid(o.x,o.z,1.05*o.s))}
+  lo[1]=new Cards().crown(blobs,17,1.5,1).raw(Vn.v,Vn.c).geo();return[lo,[T.geo(),new Cards().crown(blobs,78,.92,2).geo(),Vn.geo()]]};
+ for(const v of[0,1]){const L=trees.filter(o=>o.kind==(v?'b':'a'));if(!L.length)continue;const[[t,l],h]=kapok(v);scatterLod([[t,nature,true],[l,h?cardM:nature,true]],h&&[[h[0],nature,0,true],[h[1],cardM,1,true],[h[2],nature,1,false]],L,52);L.forEach(o=>addSolid(o.x,o.z,1.05*o.s))}
  // conifers: stacked, slightly ragged skirts of needles
  const conifer=(H,rw,sk,skirts,cols,bark,snow)=>{LOW=true;const b=new Build();b.add(cyl(rw*.35,rw,H,9),bark,[0,H/2,0],[0,0,0],1,.2);b.add(cyl(rw*.95,rw*1.5,1.6,9),bark,[0,.5,0],[0,0,0],1,.2);
   for(let k=0;k<skirts;k++){const t=k/skirts,y=lerp(H*sk,H*.99,t),R=lerp(H*.17,H*.035,t),h=H*.95/skirts*1.15;b.add(cone(R,h,9),cols[k%cols.length],[0,y,0],[rr(-.05,.05),k,rr(-.05,.05)],1,.25);if(snow)b.add(cone(R*.86,h*.62,9),0xf4f9fd,[0,y+h*.24,0],[0,k,0],1,.06)}
   LOW=!HP;const lo=b.geo();if(!HP)return[lo];
-  const T=new Build(),N=new Build(),bc=C(bark);wall(T,40,26,(th,f)=>{const y=-.5+(H*.97+.5)*f,r=rw*lerp(1,.05,f)*(1+.55*Math.exp(-Math.max(y,0)*1.1/Math.max(rw,.5))*(1+.35*Math.cos(th*5+k0)))*(1+.16*(noise(Math.cos(th)*4+9,Math.sin(th)*4+y*.1)-.5)+.05*Math.sin(th*11));return[Math.cos(th)*r,y,Math.sin(th)*r]},p=>bc.clone().multiplyScalar(.72+.5*n3d(p[0]/rw*.5,p[1]*.2,p[2]/rw*.5,3)));
-  for(let k=0;k<skirts*2-1;k++){const t=k/2/skirts,y=lerp(H*sk,H*.99,t),R=lerp(H*.17,H*.035,t),h=H*.95/skirts*1.15,m=Math.round(lerp(21,12,t));if(t<1){const sd=seed;N.add(new THREE.ConeGeometry(R*.62,h*1.25,14,1,true),C(cols[k%cols.length]).multiplyScalar(.5).getHex(),[0,y,0],[0,k,0],1,.2);seed=sd}for(let i=0;i<m;i++){const c=C(cols[k%cols.length]).getHex(),a=(i+(k%2)*.5)/m*6.283+h1()*.2,z=R*(.92+h1()*.3);pinnate(N,z,R*.21,h*.2,a,-.32-h1()*.12,snow?[0xf4f9fd,c,0xe6f0f6]:[c,C(c).multiplyScalar(1.25).getHex()],[0,y-h*.1,0],11,1.5)}}
-  return[lo,T.geo(),N.geo()]};const k0=1.3;
- for(const[k,g]of[['pine',()=>conifer(15,.42,.25,7,[0x3f6b2e,0x4d7d35],0x6b4a30)],['snowpine',()=>conifer(14,.4,.17,7,[0x2f5a48,0x3a6a52],0x5a463a,1)],['redwood',()=>conifer(36,1.35,.42,9,[0x37602f,0x456f33],0x8a4a2c)]]){const L=trees.filter(o=>o.kind==k);if(!L.length)continue;const[c,t,n]=g();scatterLod([[c,nature,true]],[[t,nature,0,true],[n,leafy,0,true]],L,k=='redwood'?58:44);L.forEach(o=>addSolid(o.x,o.z,(k=='redwood'?1.6:.55)*o.s))}
+  const T=new Build(),bc=C(bark);wall(T,40,26,(th,f)=>{const y=-.5+(H*.97+.5)*f,r=rw*lerp(1,.05,f)*(1+.55*Math.exp(-Math.max(y,0)*1.1/Math.max(rw,.5))*(1+.35*Math.cos(th*5+k0)))*(1+.16*(noise(Math.cos(th)*4+9,Math.sin(th)*4+y*.1)-.5)+.05*Math.sin(th*11));return[Math.cos(th)*r,y,Math.sin(th)*r]},p=>bc.clone().multiplyScalar(.72+.5*n3d(p[0]/rw*.5,p[1]*.2,p[2]/rw*.5,3)));
+  // drooping needle branches: a flat spray with a second one hanging from it
+  const spray=(rows,m0,m1)=>{const N=new Cards();for(let k=0;k<rows;k++){const t=k/(rows-1),y=lerp(H*sk-H*.03,H*.97,t),R=lerp(H*.185,H*.03,t),m=Math.round(lerp(m0,m1,t));for(let i=0;i<m;i++){const c=C(cols[k%cols.length]).multiplyScalar(snow?1.7:1.35*(.8+.4*h1())),a=(i+(k%2)*.5)/m*6.283+h1()*.35,z=R*(.88+h1()*.34),dx=Math.cos(a),dz=Math.sin(a),dy=-.42+t*.55+(h1()-.5)*.14,w=z*.4,Y=y+(h1()-.5)*H*.02,A=[dx*rw*.2,Y,dz*rw*.2],B=[dx*z,Y+dy*z,dz*z],N1=[dx*.75,.62,dz*.75],kd=snow?'snow':'twig';
+    N.card(A,B,[-dz*w,w*.2,dx*w],N1,c,kd,.5);N.card(A,[B[0],B[1]-w*.2,B[2]],[-dz*w*.3,w*.62,dx*w*.3],N1,c.clone().multiplyScalar(.85),kd,.45)}}for(let i=0;i<2;i++)N.card([0,H*.93,0],[0,H*1.06,0],i?[H*.02,0,0]:[0,0,H*.02],[0,1,0],C(cols[0]).multiplyScalar(1.4),snow?'snow':'twig');return N.geo()};
+  const tl=new Build(),sd=seed;LOW=false;tl.add(new THREE.CylinderGeometry(rw*.12,rw,H*.98,9),bark,[0,H*.49,0]);tl.add(new THREE.CylinderGeometry(rw*.95,rw*1.5,1.6,9),bark,[0,.5,0]);seed=sd;
+  return[tl.geo(),T.geo(),spray(Math.round(skirts*3.2),9,5),spray(Math.round(skirts*1.7),7,4)]};const k0=1.3;
+ for(const[k,g]of[['pine',()=>conifer(15,.42,.25,7,[0x3f6b2e,0x4d7d35],0x6b4a30)],['snowpine',()=>conifer(14,.4,.17,7,[0x2f5a48,0x3a6a52],0x5a463a,1)],['redwood',()=>conifer(36,1.35,.42,9,[0x37602f,0x456f33],0x8a4a2c)]]){const L=trees.filter(o=>o.kind==k);if(!L.length)continue;const[c,t,n,f]=g();scatterLod(f?[[c,nature,true],[f,cardM,true,1]]:[[c,nature,true]],[[t,nature,0,true],[n,cardM,1,true]],L,k=='redwood'?58:44);L.forEach(o=>addSolid(o.x,o.z,(k=='redwood'?1.6:.55)*o.s))}
  {const L=trees.filter(o=>o.kind=='dead');if(L.length){const b=new Build(),c=MAP=='volcano'?0x2b2526:MAP=='snow'?0x6b6460:0xa89478;b.add(cyl(.14,.45,6,7),c,[0,3,0],[0,0,.06],1,.2);for(let k=0;k<6;k++){const a=k*2.1,y=2.4+k*.6;b.add(cyl(.03,.12,2.6-k*.2,5),c,[Math.cos(a)*.9,y+.7,Math.sin(a)*.9],[Math.sin(a)*.95,0,-Math.cos(a)*.95],1,.2)}scatter(b.geo(),nature,L,true);L.forEach(o=>addSolid(o.x,o.z,.5*o.s))}}
  const TINT=B.tint?C(B.tint):null,tc=()=>TINT?TINT.clone().multiplyScalar(.9+rnd()*.5):undefined;
  LOW=true;const pt=new Build(),pl=new Build();for(let k=0;k<9;k++)pt.add(cyl(.17-k*.006,.21-k*.006,1.05,7),k%2?0x9a7d55:0x866a45,[Math.sin(k*.14)*1.1,k+.4,0],[0,0,-.14]);
@@ -263,8 +279,8 @@ const pickTree=()=>{let r=rnd();for(const k in B.trees)if(k!='n'&&(r-=B.trees[k]
  scatterLod([[big.geo(),leafy,true]],bh,place(B.big,()=>({s:rr(.8,1.5)}),2.5,24),32);
  const gr=new Build();for(let k=0;k<7;k++){const a=k*.9,x=Math.cos(a)*.14,z=Math.sin(a)*.14,c=C([0x8abb42,0x6fa337,0xa3c94e][k%3]);gr.tri([x-.035,0,z],[x+.035,0,z],[x*3,.45+(k%3)*.12,z*3],c)}
  const gl=place(B.grass,()=>({s:rr(.7,MAP=='plains'?2.4:1.4),c:tc()}),2,0);for(let i=0;i<1500;i++){const a=rr(0,6.3),d=Math.sqrt(rnd())*34,x=CAMP.x+Math.cos(a)*d,z=CAMP.z+Math.sin(a)*d;if(riverD(x,z)>6)gl.push({x,z,y:height(x,z),r:rr(0,6),s:rr(.6,1.2),c:tc()})}if(PBR){for(const o of gl)if(!o.c)rnd()}else scatter(gr.geo(),leafy,gl); // pbr.js levels grow their own grass; keep the random sequence equal for multiplayer
- LOW=true;const fl=new Build();fl.add(cyl(.012,.012,.4,3),0x5a8f35,[0,.2,0]);for(let k=0;k<5;k++)frond(fl,.14,.05,.03,k*1.257,.3,0xffffff,[0,.4,0],2);fl.add(ico(.035,0),0xffd12e,[0,.42,0]);
- if(MAP!='snow'&&MAP!='desert')scatter(fl.geo(),leafy,gl.filter((o,i)=>i%7==0).map(o=>({...o,x:o.x+.3,y:height(o.x+.3,o.z),s:1.3,c:C([0xff5a8a,0xffb52e,0xd36bff,0xffffff][rnd()*4|0])})));
+ LOW=true;const fl=new Build();fl.add(cyl(.012,.012,.4,3),0x5a8f35,[0,.2,0]);for(let k=0;k<5;k++)frond(fl,.14,.05,.03,k*1.257,.3,0xffffff,[0,.4,0],2);fl.add(ico(.035,0),0xffd12e,[0,.42,0]);LOW=!HP;let fg2=null;if(HP){const F=new Build();tube(F,[[0,-.02,0,.007],[.015,.2,.01,.006],[0,.4,0,.007]],0xffffff,5,3,0);for(let i=0;i<F.c.length;i+=3){F.c[i]=.45;F.c[i+1]=1.1;F.c[i+2]=.25}for(let r=0;r<2;r++)for(let k=0;k<9;k++)frond(F,.085-r*.02,.017,.02-r*.03,k*.698+r*.35,.25+r*.5,0xffffff,[0,.4,0],5);const sd=seed;F.add(new THREE.IcosahedronGeometry(.018,2),0xffc21e,[0,.41,0],[0,0,0],[1,.6,1]);seed=sd;fg2=F.geo()}LOW=true;
+ if(MAP!='snow'&&MAP!='desert')scatter(fg2||fl.geo(),leafy,gl.filter((o,i)=>i%7==0).map(o=>({...o,x:o.x+.3,y:height(o.x+.3,o.z),s:1.3,c:C([0xff5a8a,0xffb52e,0xd36bff,0xffffff][rnd()*4|0])})));
  const rk=new Build();rk.add(ico(1,1),B.ground.rock,[0,.3,0],[0,0,0],[1,.75,.85],.25);rk.add(ico(.8,1),{snow:0xf4f9fd,desert:0xc4683e,volcano:0x4a4244}[MAP]||0x5d8a3c,[.05,.62,0],[0,0,0],[.95,.55,.8],.2);
  const rl=place(120,()=>({s:rr(.4,1.9)}),-1,32,.1);rl.forEach(o=>o.s>.7&&addSolid(o.x,o.z,o.s*.9,o.y+o.s));LOW=!HP;let rh;if(HP){const F=new Build(),g=new THREE.IcosahedronGeometry(1,9),sd=seed;F.add(g,B.ground.rock,[0,.3,0],[0,0,0],[1,.75,.85],.1);roughen(F,0,.42,1.7);roughen(F,0,.1,7);const n=F.v.length,top=C({snow:0xf4f9fd,desert:0xc4683e,volcano:0x4a4244}[MAP]||0x5d8a3c);seed=sd;
    for(let i=0;i<n;i+=9){const y=(F.v[i+1]+F.v[i+4]+F.v[i+7])/3,k=ss(.55,.8,y+(n3d(F.v[i],y,F.v[i+2],3)-.5)*.5);for(let j=0;j<9;j+=3){F.c[i+j]=lerp(F.c[i+j],top.r,k);F.c[i+j+1]=lerp(F.c[i+j+1],top.g,k);F.c[i+j+2]=lerp(F.c[i+j+2],top.b,k)}}rh=[[F.geo(),nature,0,true]]}
@@ -286,10 +302,10 @@ const shaftMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:
 // fruit bushes, nests, birds, butterflies, fireflies
 const bushes=[],eggs=[];
 {
- LOW=true;const b=new Build();for(let k=0;k<6;k++)b.add(ico(.55,1),[0x3c8a2f,0x4f9d38][k%2],[Math.cos(k)*.45,.5+(k%3)*.25,Math.sin(k)*.45],[k,k,0],1,.3);LOW=!HP;let bg=b.geo(),bl;if(HP){const I=[];for(let k=0;k<6;k++)I.push({p:[Math.cos(k)*.45,.5+(k%3)*.25,Math.sin(k)*.45],s:[.58,.55,.58],c:C([0x3c8a2f,0x4f9d38][k%2])});const q=new Build(),sd=seed;for(const o of I)q.add(new THREE.IcosahedronGeometry(1,3),o.c.clone().multiplyScalar(.5).getHex(),o.p,[0,0,0],o.s.map(x=>x*.86));seed=sd;bg=roughen(q,0,.12,4).geo();bl=foliage(I,330,.17)}
+ LOW=true;const b=new Build();for(let k=0;k<6;k++)b.add(ico(.55,1),[0x3c8a2f,0x4f9d38][k%2],[Math.cos(k)*.45,.5+(k%3)*.25,Math.sin(k)*.45],[k,k,0],1,.3);LOW=!HP;let bg=b.geo(),bl;if(HP){const I=[];for(let k=0;k<6;k++)I.push({p:[Math.cos(k)*.45,.5+(k%3)*.25,Math.sin(k)*.45],s:[.58,.55,.58],c:C([0x3c8a2f,0x4f9d38][k%2])});const q=new Build(),sd=seed;for(const o of I)q.add(new THREE.IcosahedronGeometry(1,3),o.c.clone().multiplyScalar(.5).getHex(),o.p,[0,0,0],o.s.map(x=>x*.86));seed=sd;bg=roughen(q,0,.12,4).geo();bl=new Cards().crown(I,40,.27,0).geo()}
  const f=new Build();for(let k=0;k<11;k++){const a=k*2.4,y=-.6+k*.14,r=Math.sqrt(1-y*y);f.add(ico(.1,1),[0xff5a1f,0xffc02e][k%2],[Math.cos(a)*r*.95,.75+y*.6,Math.sin(a)*r*.95])}const fg=f.geo();
  const spots=[[13,8],[-6,17],[10,-18]].map(([x,z])=>[CAMP.x+x,CAMP.z+z]);for(let i=0;i<400&&spots.length<22;i++){const x=rr(-160,160),z=rr(-155,165);if(dry(x,z,5)&&camp(x,z)>34&&clearOf(x,z,5))spots.push([x,z])}
- for(const[x,z]of spots){const g=new THREE.Group(),m=new THREE.Mesh(bg,nature),fr=new THREE.Mesh(fg,flat);m.castShadow=true;g.add(m,fr);if(bl){const l=new THREE.Mesh(bl,leafy);l.receiveShadow=true;g.add(l)}g.position.set(x,height(x,z),z);scene.add(g);addSolid(x,z,.6,g.position.y+1);bushes.push({type:'bush',pos:g.position,fruit:fr,ripe:1})}
+ for(const[x,z]of spots){const g=new THREE.Group(),m=new THREE.Mesh(bg,nature),fr=new THREE.Mesh(fg,flat);m.castShadow=true;g.add(m,fr);if(bl){const l=new THREE.Mesh(bl,cardM);l.receiveShadow=l.castShadow=true;g.add(l)}g.position.set(x,height(x,z),z);scene.add(g);addSolid(x,z,.6,g.position.y+1);bushes.push({type:'bush',pos:g.position,fruit:fr,ripe:1})}
  const n=new Build();for(let k=0;k<26;k++){const a=k*.483;n.add(cyl(.04,.05,1,4),k%2?0x8a6a3c:0x6b4f2b,[Math.cos(a)*.62,.12+(k%3)*.09,Math.sin(a)*.62],[1.35,-a+(k%2?.3:-.3),0])}const ng=n.geo();
  for(const s of eggSpots){const g=new THREE.Group(),c=SPECIES_COL(s.kind),e=new Build();e.add(new THREE.SphereGeometry(.34,HP?28:12,HP?20:9),0xfff1cf,[0,0,0],[0,0,0],[1,1.35,1]);
   for(let k=0;k<12;k++){const a=k*2.4,y=-.8+k*.145,r=Math.sqrt(1-y*y);e.add(ico(.08,1),c,[Math.cos(a)*r*.31,y*.43,Math.sin(a)*r*.31],[0,0,0],[1,1.2,1])}
@@ -319,11 +335,12 @@ if(B.volcano){const b=new Build(),N=26,L=9;const P=(i,j)=>{const a=i/N*Math.PI*2
  const pool=new THREE.Mesh(new THREE.CircleGeometry(15,20),lm);pool.rotation.x=-Math.PI/2;pool.position.y=102;g.add(pool);
  for(const a0 of[1.35,1.75,2.2]){const f=new Build();let a=a0;for(let k=0;k<14;k++){const q=t=>{const R=lerp(105,15,Math.pow(t,.62))*1.02+1.5,A=a0+Math.sin(t*9+a0*5)*.07;return[A,R,t*105]},[A,R,Y]=q(1-k/15),[E,S,Z]=q(1-(k+1)/15),w=1.6-k*.06,e=(A,R,Y,s)=>[Math.cos(A)*R-Math.sin(A)*w*s,Y,Math.sin(A)*R+Math.cos(A)*w*s];f.quad(e(A,R,Y,-1),e(A,R,Y,1),e(E,S,Z,1),e(E,S,Z,-1),C(0xffffff))}const m=new THREE.Mesh(f.geo(),new THREE.MeshBasicMaterial({color:0xff5a14,fog:false,side:THREE.DoubleSide}));g.add(m)}
  g.position.set(70,-6,-300);scene.add(g);volcano={g,lm,smoke:[]};
- const sm=new THREE.MeshBasicMaterial({color:0x5a5054,transparent:true,opacity:.55,fog:false,depthWrite:false});for(let i=0;i<12;i++){const m=new THREE.Mesh(ico(1,1),sm);scene.add(m);volcano.smoke.push(m)}
+ const sm=new THREE.MeshBasicMaterial({color:0x5a5054,transparent:true,opacity:.55,fog:false,depthWrite:false});let st=null;if(HP){const n=128,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');for(let i=0;i<70;i++){const a=Math.random()*6.28,d=Math.sqrt(Math.random())*34,r=12+Math.random()*16,X=64+Math.cos(a)*d,Y=64+Math.sin(a)*d,v=150+(64-Y)*1.1+Math.random()*30|0,q=x.createRadialGradient(X,Y,0,X,Y,r);q.addColorStop(0,`rgba(${v},${v-4},${v-6},.3)`);q.addColorStop(1,`rgba(${v},${v-4},${v-6},0)`);x.fillStyle=q;x.fillRect(0,0,n,n)}st=new THREE.CanvasTexture(c);st.colorSpace=THREE.SRGBColorSpace}
+ for(let i=0;i<(HP?26:12);i++){const m=HP?new THREE.Sprite(new THREE.SpriteMaterial({map:st,color:0xa89a98,transparent:true,opacity:.7,rotation:i*1.7,fog:false,depthWrite:false})):new THREE.Mesh(ico(1,1),sm);scene.add(m);volcano.smoke.push(m)}
 }
 if(B.snow||B.volcano){const n=900,p=new Float32Array(n*3);for(let i=0;i<n;i++)p.set([rr(-22,22),rr(0,16),rr(-22,22)],i*3);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
  flakes=new THREE.Points(g,new THREE.PointsMaterial({color:B.snow?0xffffff:0x6a6062,size:B.snow?.085:.06,transparent:true,opacity:.85}));flakes.frustumCulled=false;scene.add(flakes)}
 function updateSetPieces(dt,t,f){
  if(flakes){const p=flakes.geometry.attributes.position.array;for(let i=0;i<p.length;i+=3){p[i+1]-=dt*(1.1+(i%7)*.12);p[i]+=Math.sin(t+i)*dt*.4;if(p[i+1]<0)p[i+1]+=16;for(const[o,c]of[[0,f.x],[2,f.z]]){const d=p[i+o]-c;if(d>22)p[i+o]-=44;else if(d<-22)p[i+o]+=44}}flakes.position.y=f.y-6;flakes.geometry.attributes.position.needsUpdate=true}
- if(volcano){volcano.lm.color.setRGB(1.6+Math.sin(t*2)*.3,.33+Math.sin(t*3)*.06,.05);volcano.smoke.forEach((m,i)=>{const k=((t*.02+i/12)%1);m.position.set(70+k*60+Math.sin(i*3)*6,96+k*75,-300);m.scale.setScalar(9+k*30)})}
+ if(volcano){volcano.lm.color.setRGB(1.6+Math.sin(t*2)*.3,.33+Math.sin(t*3)*.06,.05);volcano.smoke.forEach((m,i)=>{const k=((t*.02+i/volcano.smoke.length)%1);m.position.set(70+k*60+Math.sin(i*3)*6,96+k*75,-300);m.scale.setScalar((9+k*30)*(HP?2:1));if(HP)m.material.opacity=.75*Math.min(1,k*8)*(1-k)})}
 }
